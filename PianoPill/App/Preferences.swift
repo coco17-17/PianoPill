@@ -24,6 +24,9 @@ enum HandleSize: String, CaseIterable {
 @MainActor
 final class Preferences: ObservableObject {
     private let defaults: UserDefaults
+    var darkMode: Bool {
+        didSet { defaults.set(darkMode, forKey: "darkMode") }
+    }
     @Published var size: HandleSize {
         didSet {
             defaults.set(size.rawValue, forKey: "pillSize")
@@ -72,6 +75,7 @@ final class Preferences: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        darkMode = defaults.bool(forKey: "darkMode")
         size = defaults.string(forKey: "pillSize").flatMap(HandleSize.init) ?? .medium
         autoKeyboard = defaults.object(forKey: "autoKeyboard") as? Bool ?? true
         split = defaults.bool(forKey: "splitKeyboard")

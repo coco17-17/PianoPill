@@ -19,7 +19,6 @@ final class PillPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .ignoresCycle]
         animationBehavior = .none
         hasShadow = true
-        appearance = NSAppearance(named: .aqua)
     }
 }
 
@@ -31,18 +30,45 @@ extension DisplayArea {
 
 @MainActor
 enum Ink {
-    static let foreground = NSColor(srgbRed: 29/255, green: 41/255, blue: 60/255, alpha: 1)
-    static let soft = NSColor(srgbRed: 83/255, green: 97/255, blue: 117/255, alpha: 1)
-    static let accent = NSColor(srgbRed: 7/255, green: 93/255, blue: 199/255, alpha: 1)
-    static let surfaceTop = NSColor.white.withAlphaComponent(0.94)
-    static let surfaceBottom = NSColor(srgbRed: 239/255, green: 244/255, blue: 251/255, alpha: 0.89)
+    static var isDark: Bool {
+        NSApp?.appearance?.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    }
+
+    static var foreground: NSColor {
+        isDark ? NSColor(srgbRed: 243/255, green: 246/255, blue: 252/255, alpha: 1)
+               : NSColor(srgbRed: 29/255, green: 41/255, blue: 60/255, alpha: 1)
+    }
+
+    static var soft: NSColor {
+        isDark ? NSColor(srgbRed: 187/255, green: 199/255, blue: 218/255, alpha: 1)
+               : NSColor(srgbRed: 83/255, green: 97/255, blue: 117/255, alpha: 1)
+    }
+
+    static var accent: NSColor {
+        isDark ? NSColor(srgbRed: 20/255, green: 97/255, blue: 201/255, alpha: 1)
+               : NSColor(srgbRed: 7/255, green: 93/255, blue: 199/255, alpha: 1)
+    }
+
+    static var accentText: NSColor {
+        isDark ? NSColor(srgbRed: 146/255, green: 198/255, blue: 1, alpha: 1) : accent
+    }
+
+    static var surfaceTop: NSColor {
+        isDark ? NSColor(srgbRed: 50/255, green: 62/255, blue: 80/255, alpha: 0.95)
+               : NSColor.white.withAlphaComponent(0.94)
+    }
+
+    static var surfaceBottom: NSColor {
+        isDark ? NSColor(srgbRed: 31/255, green: 40/255, blue: 55/255, alpha: 0.93)
+               : NSColor(srgbRed: 239/255, green: 244/255, blue: 251/255, alpha: 0.89)
+    }
 
     static func surface(_ rect: CGRect, radius: CGFloat) {
         let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius)
         NSGradient(starting: surfaceBottom, ending: surfaceTop)?.draw(in: path, angle: 90)
         soft.withAlphaComponent(0.22).setStroke()
         path.stroke()
-        NSColor.white.withAlphaComponent(0.88).setStroke()
+        NSColor.white.withAlphaComponent(isDark ? 0.08 : 0.88).setStroke()
         NSBezierPath(roundedRect: rect.insetBy(dx: 1.5, dy: 1.5),
                      xRadius: radius - 1, yRadius: radius - 1).stroke()
     }
@@ -156,23 +182,29 @@ final class EdgeHandle: PressSurface {
         let length = bounds.height - 16 + 6 * pressure
         let rect = CGRect(x: x - width / 2, y: bounds.midY - length / 2, width: width, height: length)
         let line = NSBezierPath(roundedRect: rect, xRadius: width / 2, yRadius: width / 2)
+        let dark = Ink.isDark
 
         NSGraphicsContext.saveGraphicsState()
         let shadow = NSShadow()
         shadow.shadowOffset = CGSize(width: 0, height: -0.8)
         shadow.shadowBlurRadius = 3 + pressure
-        shadow.shadowColor = Ink.foreground.withAlphaComponent(0.45)
+        shadow.shadowColor = (dark ? Ink.surfaceBottom : Ink.foreground).withAlphaComponent(0.45)
         shadow.set()
-        NSColor.white.withAlphaComponent(0.61 + pressure * 0.20).setFill()
+        let baseColor = dark ? Ink.surfaceBottom : NSColor.white
+        baseColor.withAlphaComponent(dark ? 0.78 + pressure * 0.12 : 0.61 + pressure * 0.20).setFill()
         line.fill()
         NSGraphicsContext.restoreGraphicsState()
 
-        let rim = NSColor.white.withAlphaComponent(0.85)
-        let pearl = NSColor(srgbRed: 0.88, green: 0.91, blue: 0.96, alpha: 0.36)
-        NSGradient(colors: [rim, pearl, .white.withAlphaComponent(0.45)])?.draw(in: line, angle: 0)
+        let rim = NSColor.white.withAlphaComponent(dark ? 0.18 : 0.85)
+        let pearl = dark ? Ink.surfaceTop : NSColor(srgbRed: 0.88, green: 0.91, blue: 0.96, alpha: 0.36)
+        NSGradient(colors: [rim, pearl, .white.withAlphaComponent(dark ? 0.05 : 0.45)])?.draw(in: line, angle: 0)
         Ink.foreground.withAlphaComponent(0.25 + pressure * 0.08).setStroke()
         line.lineWidth = 0.7
         line.stroke()
+        if dark {
+            Ink.foreground.setFill()
+            Ink.dot(rect.center, radius: min(1.75, width * 0.28)).fill()
+        }
     }
 }
 

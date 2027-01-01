@@ -9,9 +9,11 @@ struct ClipboardHistoryView: View {
     private enum CopyResult: Equatable { case copied(UUID), failed }
 
     @State private var copyResult: CopyResult?
-    private let accent = Color(nsColor: Ink.accent)
-    private let soft = Color(nsColor: Ink.soft)
-    private let warning = Color(red: 0.66, green: 0.24, blue: 0.04)
+    private var accent: Color { Color(nsColor: Ink.accentText) }
+    private var soft: Color { Color(nsColor: Ink.soft) }
+    private var warning: Color {
+        Ink.isDark ? Color(red: 1, green: 0.77, blue: 0.56) : Color(red: 0.66, green: 0.24, blue: 0.04)
+    }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -51,11 +53,11 @@ struct ClipboardHistoryView: View {
         .overlay {
             ZStack {
                 RoundedRectangle(cornerRadius: 23).strokeBorder(soft.opacity(0.22))
-                RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.88)).padding(1)
+                RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(Ink.isDark ? 0.08 : 0.88)).padding(1)
             }
             .allowsHitTesting(false)
         }
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, Ink.isDark ? .dark : .light)
     }
 
     private var introduction: some View {
@@ -80,7 +82,7 @@ struct ClipboardHistoryView: View {
                 Text(L10n.text("开启剪贴板历史", "Turn On Clipboard History"))
                     .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(accent, in: RoundedRectangle(cornerRadius: 14))
+                    .background(Color(nsColor: Ink.accent), in: RoundedRectangle(cornerRadius: 14))
             }
         }
     }
@@ -197,7 +199,7 @@ struct ClipboardHistoryView: View {
             }
             .accessibilityLabel(L10n.text("删除这条记录", "Delete Item"))
         }
-        .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 13))
+        .background(.white.opacity(Ink.isDark ? 0.07 : 0.72), in: RoundedRectangle(cornerRadius: 13))
         .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(soft.opacity(0.15)).allowsHitTesting(false))
     }
 }

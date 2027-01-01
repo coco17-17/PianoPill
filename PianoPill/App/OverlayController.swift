@@ -60,6 +60,7 @@ final class OverlayController {
         self.diagnostics = diagnostics
         self.sources = sources
         self.sink = sink
+        applyTheme()
         handle.onDown = { [weak self] point, time in self?.begin(at: point, time: time) }
         handle.onMove = { [weak self] point, time in self?.move(to: point, time: time) }
         handle.onUp = { [weak self] point, time in self?.end(at: point, time: time) }
@@ -96,7 +97,7 @@ final class OverlayController {
         handle.setAccessibilityElement(true)
         handle.setAccessibilityRole(.button)
         handle.setAccessibilityLabel(L10n.text("侧边条快捷菜单", "Edge shortcuts"))
-        shortcuts.setAccessibilityLabel(L10n.text("键盘、剪贴板和编辑快捷键", "Keyboard, clipboard and editing shortcuts"))
+        shortcuts.setAccessibilityLabel(L10n.text("键盘、剪贴板、编辑快捷键和主题", "Keyboard, clipboard, editing shortcuts and theme"))
         shortcuts.needsDisplay = true
         if keyboardVisible { showKeyboard() }
     }
@@ -264,10 +265,21 @@ final class OverlayController {
         switch action {
         case .keyboard: keyboardVisible ? closeKeyboard() : showKeyboard()
         case .clipboard: showHistory()
+        case .theme:
+            preferences.darkMode.toggle()
+            applyTheme()
         default:
             dispatcher.perform(action, in: session)
             dismissShortcuts()
         }
+    }
+
+    private func applyTheme() {
+        NSApp.appearance = NSAppearance(named: preferences.darkMode ? .darkAqua : .aqua)
+        handle.needsDisplay = true
+        shortcuts.needsDisplay = true
+        hint.needsDisplay = true
+        keyboard.refresh()
     }
 
     private func begin(at point: CGPoint, time: TimeInterval) {

@@ -102,18 +102,21 @@ final class KeyboardInputTests: XCTestCase {
     func testSettingsRestoredByStableKeysAndInvalidValuesIgnored() throws {
         let store = try defaults()
         let settings = Preferences(defaults: store)
+        XCTAssertFalse(settings.darkMode)
         XCTAssertEqual(settings.size, .medium)
         XCTAssertFalse(settings.split)
         XCTAssertEqual(settings.voiceMode, .dictation)
         XCTAssertNil(settings.center)
         settings.center = CGPoint(x: -625.5, y: 353.5)
         settings.size = .large
+        settings.darkMode = true
         settings.split = true
         settings.voiceMode = .shortcut
         settings.voiceBinding = VoiceBinding(keyCode: CGKeyCode(kVK_ANSI_M), flags: [.maskCommand, .maskShift])
         let next = Preferences(defaults: store)
         XCTAssertEqual(next.center, settings.center)
         XCTAssertEqual(next.size, .large)
+        XCTAssertTrue(next.darkMode)
         XCTAssertTrue(next.split)
         XCTAssertEqual(next.voiceMode, .shortcut)
         XCTAssertEqual(next.voiceBinding, settings.voiceBinding)
@@ -232,7 +235,7 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         let menu = try XCTUnwrap(controller.shortcutPanel.contentView as? ShortcutView)
         let rects = PillAction.allCases.map { menu.frame(for: $0) }
-        XCTAssertEqual(rects.count, 10)
+        XCTAssertEqual(rects.count, 11)
         for (index, rect) in rects.enumerated() {
             XCTAssertTrue(menu.bounds.contains(rect))
             XCTAssertTrue(rect.width >= 44 && rect.height >= 44)
@@ -308,6 +311,27 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertTrue(sink.dictationTargets.isEmpty)
         try tap(.key(CGKeyCode(kVK_ANSI_B)))
         XCTAssertEqual(sink.codes, [kVK_ANSI_B, kVK_ANSI_B])
+    }
+
+    func testMenuThemeToggleLeavesTheKeyboardAndInputTargetAlone() throws {
+        let sink = RecordingSink()
+        let (controller, prefs, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        XCTAssertFalse(prefs.darkMode)
+        XCTAssertFalse(Ink.isDark)
+        controller.showKeyboard()
+        let panel = try XCTUnwrap(controller.keyboard.panels[.whole])
+        try tapHandle(controller)
+        for dark in [true, false] {
+            try choose(.theme, in: controller)
+            XCTAssertEqual(prefs.darkMode, dark)
+            XCTAssertEqual(Ink.isDark, dark)
+            XCTAssertTrue(controller.shortcutPanel.isVisible)
+            XCTAssertTrue(panel === controller.keyboard.panels[.whole])
+            XCTAssertTrue(panel.isVisible)
+            XCTAssertTrue(sink.events.isEmpty)
+            XCTAssertTrue(sink.dictationTargets.isEmpty)
+        }
     }
 
     func testTapAndLightSwipesOpenTheMenuWithoutMovingTheHandle() throws {

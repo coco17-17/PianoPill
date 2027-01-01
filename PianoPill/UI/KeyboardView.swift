@@ -11,9 +11,17 @@ final class KeyboardView: PressSurface {
     var onUp: PressHandler?
     var onCancel: (() -> Void)?
 
+    private static var letterKey: NSColor {
+        Ink.isDark ? NSColor(srgbRed: 0.255, green: 0.302, blue: 0.369, alpha: 0.96)
+            : NSColor.white.withAlphaComponent(0.90)
+    }
+
+    private static var functionKey: NSColor {
+        Ink.isDark ? NSColor(srgbRed: 0.176, green: 0.208, blue: 0.267, alpha: 0.94)
+            : NSColor(srgbRed: 0.90, green: 0.925, blue: 0.955, alpha: 0.83)
+    }
+
     private var sourceName = ""
-    private static let letterKey = NSColor.white.withAlphaComponent(0.90)
-    private static let functionKey = NSColor(srgbRed: 0.90, green: 0.925, blue: 0.955, alpha: 0.83)
     private var chinese: Bool?
     private var shift = false
     private var control = false
@@ -167,7 +175,7 @@ final class KeyboardView: PressSurface {
     private func drawHandle(_ rect: CGRect, down: Bool) {
         let title = sourceName.isEmpty ? L10n.text("当前输入法", "Current input source") : sourceName
         let center = CGPoint(x: rect.minX + 12, y: rect.midY)
-        (down ? Ink.accent : Ink.soft).setFill()
+        (down ? Ink.accentText : Ink.soft).setFill()
         for x in [-3.0, 3.0] {
             for y in [-6.0, 0, 6.0] {
                 Ink.dot(CGPoint(x: center.x + x, y: center.y + y), radius: 1.6).fill()
@@ -177,7 +185,7 @@ final class KeyboardView: PressSurface {
         style.lineBreakMode = .byTruncatingTail
         let text = NSAttributedString(string: title, attributes: [
             .font: NSFont.systemFont(ofSize: min(14, rect.height * 0.44), weight: .semibold),
-            .foregroundColor: down ? Ink.accent : Ink.foreground,
+            .foregroundColor: down ? Ink.accentText : Ink.foreground,
             .paragraphStyle: style
         ])
         let h = text.size().height
@@ -187,7 +195,8 @@ final class KeyboardView: PressSurface {
     private func keyFace(_ rect: CGRect, fill: NSColor, depth: CGFloat) -> CGRect {
         let radius = min(10, rect.height * 0.24)
         let shadow = rect.insetBy(dx: 0.5, dy: 1.25).offsetBy(dx: 0, dy: -0.75)
-        Ink.soft.withAlphaComponent(0.20).setFill()
+        let shade = Ink.isDark ? NSColor.black.withAlphaComponent(0.32) : Ink.soft.withAlphaComponent(0.20)
+        shade.setFill()
         NSBezierPath(roundedRect: shadow, xRadius: radius, yRadius: radius).fill()
 
         let face = shadow.offsetBy(dx: 0, dy: 1.5 * (1 - depth))
@@ -198,7 +207,7 @@ final class KeyboardView: PressSurface {
         path.lineWidth = 0.8
         path.stroke()
         let rim = NSBezierPath(roundedRect: face.insetBy(dx: 0.8, dy: 0.8), xRadius: radius - 0.8, yRadius: radius - 0.8)
-        NSColor.white.withAlphaComponent(0.38).setStroke()
+        NSColor.white.withAlphaComponent(Ink.isDark ? 0.08 : 0.38).setStroke()
         rim.lineWidth = 0.7
         rim.stroke()
         return face
@@ -218,7 +227,7 @@ final class KeyboardView: PressSurface {
             symbol = "keyboard.chevron.compact.down"
             title = ""
         }
-        let color = cell.key == .language ? Ink.accent : Ink.foreground
+        let color = cell.key == .language ? Ink.accentText : Ink.foreground
         let face = keyFace(cell.rect, fill: down ? Ink.accent : Self.letterKey, depth: down ? 1 : 0)
         symbolLabel(symbol, title: title, in: face, color: down ? .white : color, preferTitle: cell.key == .language)
     }
@@ -372,13 +381,15 @@ private extension KeyboardView {
         let fill: NSColor
         let color: NSColor
         if voice == .pending {
-            fill = NSColor(srgbRed: 1, green: 0.943, blue: 0.82, alpha: 0.96)
-            color = NSColor(srgbRed: 0.54, green: 0.31, blue: 0.02, alpha: 1)
+            fill = Ink.isDark ? NSColor(srgbRed: 0.32, green: 0.248, blue: 0.15, alpha: 0.96)
+                : NSColor(srgbRed: 1, green: 0.943, blue: 0.82, alpha: 0.96)
+            color = Ink.isDark ? NSColor(srgbRed: 1, green: 0.84, blue: 0.56, alpha: 1)
+                : NSColor(srgbRed: 0.54, green: 0.31, blue: 0.02, alpha: 1)
         } else {
             fill = Self.functionKey.blended(withFraction: light, of: Ink.accent) ?? Self.functionKey
             color = light > 0.58 ? .white : Ink.foreground
         }
-        let pressedFill = fill.blended(withFraction: pressure * 0.13, of: Ink.foreground) ?? fill
+        let pressedFill = fill.blended(withFraction: pressure * 0.13, of: Ink.isDark ? .black : Ink.foreground) ?? fill
         let face = keyFace(frame, fill: pressedFill, depth: depth)
         let compact = rect.width < 80
         let size = min(compact ? 14 : 18, rect.height * 0.46, rect.width * 0.42)
