@@ -30,6 +30,12 @@ final class Preferences: ObservableObject {
             if oldValue != size { onResize?() }
         }
     }
+    @Published var autoKeyboard: Bool {
+        didSet {
+            defaults.set(autoKeyboard, forKey: "autoKeyboard")
+            if oldValue != autoKeyboard { onAutoKeyboard?() }
+        }
+    }
     @Published var edgeHiding: Bool {
         didSet {
             defaults.set(edgeHiding, forKey: "edgeHiding")
@@ -56,6 +62,7 @@ final class Preferences: ObservableObject {
             defaults.set(voiceBinding.flags.rawValue, forKey: "voiceModifiers")
         }
     }
+    var onAutoKeyboard: (() -> Void)?
     var onResize: (() -> Void)?
     var onSplit: (() -> Void)?
 
@@ -73,6 +80,7 @@ final class Preferences: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         size = defaults.string(forKey: "pillSize").flatMap(PillSize.init) ?? .medium
+        autoKeyboard = defaults.object(forKey: "autoKeyboard") as? Bool ?? true
         edgeHiding = defaults.object(forKey: "edgeHiding") as? Bool ?? true
         split = defaults.bool(forKey: "splitKeyboard")
         voiceMode = defaults.string(forKey: "voiceMode").flatMap(VoiceMode.init) ?? .dictation

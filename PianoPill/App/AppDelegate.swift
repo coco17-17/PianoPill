@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private let diagnostics = Diagnostics()
+    private let focus = FocusedInputObserver()
+    private var suspended = false
     private lazy var preferences = Preferences()
     private lazy var sources = InputSources()
     private var overlay: OverlayController?
@@ -40,7 +42,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                                            sources: sources, sink: SystemEventSink())
         controller.onAccessRequired = { [weak self] kind in self?.showAccess(kind) }
         overlay = controller
+        focus.onChange = { [weak controller] editing in controller?.inputFocusChanged(editing) }
+        preferences.onAutoKeyboard = { [weak self] in self?.updateFocus(includeCurrent: false) }
         controller.show()
+        updateFocus(includeCurrent: false)
         if CommandLine.arguments.contains("--input-status") {
             let layout = controller.keyboard.panels.values.filter(\.isVisible).count
             let chinese = sources.options(for: .chinese).count
@@ -71,6 +76,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if !Permissions.canPost {
             add(L10n.text("键盘授权向导...", "Keyboard Access Guide..."), "lock.shield", #selector(keyboardAccess))
         }
+        if preferences.autoKeyboard, !Permissions.menuAccess(for: .frontmost) {
+            add(L10n.text("自动弹出授权向导...", "Auto-show Access Guide..."), "text.cursor", #selector(focusAccess))
+        }
         add(L10n.text("设置与权限...", "Settings & Access..."), "gearshape", #selector(showSettings), key: ",")
         menu.addItem(.separator())
         add(L10n.text("退出 PianoPill", "Quit PianoPill"), "power", #selector(quit), key: "q")
@@ -79,19 +87,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc private func toggle() {
         guard let overlay else { return }
         overlay.shown ? overlay.hide() : overlay.show()
+        updateFocus(includeCurrent: false)
     }
 
     @objc private func stopHistory() { overlay?.history.stop() }
-    @objc private func reset() { overlay?.reset() }
+    @objc private func reset() {
+        overlay?.reset()
+        updateFocus(includeCurrent: false)
+    }
     @objc private func toggleKeyboard() {
         guard let overlay else { return }
         overlay.keyboard.panels.isEmpty ? overlay.showKeyboard() : overlay.closeKeyboard()
+        updateFocus(includeCurrent: false)
     }
     @objc private func quit() { NSApp.terminate(nil) }
 
     @objc private func keyboardAccess() {
         diagnostics.captureTarget()
         showAccess(.keyboard)
+    }
+
+    @objc private func focusAccess() {
+        diagnostics.captureTarget()
+        showAccess(.focus)
     }
 
     private func showAccess(_ kind: AccessKind) {
@@ -116,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func windowWillClose(_ notification: Notification) {
         if let window = notification.object as? NSWindow, window === accessWindow {
             accessWindow = nil
+            updateFocus(includeCurrent: false)
         }
     }
 
@@ -148,14 +167,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     private func observeSession() {
         let workspace = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification,
-                     NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidSleepNotification,
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            workspace.addObserver(self, selector: #selector(frontmostChanged), name: name, object: nil)
+        }
+        for name in [NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidSleepNotification,
                      NSWorkspace.willSleepNotification] {
             workspace.addObserver(self, selector: #selector(interrupted), name: name, object: nil)
         }
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification,
                      NSWorkspace.sessionDidBecomeActiveNotification] {
-            workspace.addObserver(self, selector: #selector(displayChanged), name: name, object: nil)
+            workspace.addObserver(self, selector: #selector(resume), name: name, object: nil)
         }
         workspace.addObserver(self, selector: #selector(terminated(_:)),
                               name: NSWorkspace.didTerminateApplicationNotification, object: nil)
@@ -163,6 +184,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(interrupted), name: .init("com.apple.screenIsLocked"), object: nil
+        )
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(resume), name: .init("com.apple.screenIsUnlocked"), object: nil
         )
     }
 
@@ -172,7 +196,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
     }
 
-    @objc private func interrupted() { overlay?.cancel() }
+    private func updateFocus(includeCurrent: Bool = true) {
+        guard !suspended, preferences.autoKeyboard, overlay?.shown == true, accessWindow == nil else {
+            focus.stop()
+            overlay?.inputFocusChanged(false)
+            return
+        }
+        focus.start(includeCurrent: includeCurrent)
+    }
+
+    @objc private func frontmostChanged() {
+        overlay?.cancel()
+        updateFocus()
+    }
+
+    @objc private func interrupted() {
+        suspended = true
+        overlay?.cancel()
+        updateFocus()
+    }
+
+    @objc private func resume() {
+        suspended = false
+        overlay?.relayout()
+        updateFocus(includeCurrent: false)
+    }
+
     @objc private func displayChanged() { overlay?.relayout() }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -184,6 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         overlay?.show()
+        updateFocus(includeCurrent: false)
         return true
     }
 
@@ -191,6 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         NotificationCenter.default.removeObserver(self)
         DistributedNotificationCenter.default().removeObserver(self)
+        focus.stop()
         overlay?.hide()
         overlay?.history.stop()
         if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }

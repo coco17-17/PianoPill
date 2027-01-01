@@ -68,6 +68,10 @@ struct SettingsView: View {
             LabeledContent(L10n.text("悬浮球位置", "Position")) {
                 Button(L10n.text("恢复默认位置", "Reset Position"), action: onReset)
             }
+            Toggle(L10n.text("点入文本框时自动显示键盘", "Show keyboard in text fields"), isOn: $preferences.autoKeyboard)
+            if preferences.autoKeyboard && !diagnostics.axTrusted {
+                Button(L10n.text("设置自动弹出权限", "Set Up Automatic Keyboard Access")) { onAccess(.focus) }
+            }
             Toggle(L10n.text("贴边自动隐藏悬浮球", "Hide the ball at screen edges"), isOn: $preferences.edgeHiding)
             Toggle(L10n.text("分体键盘", "Split keyboard"), isOn: $preferences.split)
         }
@@ -193,7 +197,8 @@ struct SettingsView: View {
     private func accessRow(_ kind: AccessKind) -> some View {
         let ready = diagnostics.granted(kind)
         let missing = diagnostics.needsTarget(kind)
-        return LabeledContent(kind.title) {
+        let label = kind == .dictation ? L10n.text("自动弹出与系统听写", "Auto-show and Dictation") : kind.title
+        return LabeledContent(label) {
             if ready {
                 Label(L10n.text("已授权", "Granted"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else {

@@ -38,6 +38,7 @@ final class OverlayController {
     private var menuOpen: Bool { menuSession != nil || historyPanel != nil }
     private var holdTask: Task<Void, Never>?
     private var firstKeyboardOpen = true
+    private var openedAutomatically = false
     private var keyboardVisible: Bool { !keyboard.panels.isEmpty }
     private let hint = HintView(frame: CGRect(x: 0, y: 0, width: 420, height: 42))
     private(set) lazy var pillPanel = PillPanel(content: ball)
@@ -181,6 +182,21 @@ final class OverlayController {
         wake()
     }
 
+    func inputFocusChanged(_ editing: Bool) {
+        guard editing else {
+            if openedAutomatically { closeKeyboard() }
+            return
+        }
+        guard shown, preferences.autoKeyboard, !menuOpen, press == nil, sink.frontmost != nil,
+              sink.axTrusted else { return }
+        if keyboardVisible {
+            keyboard.cancel()
+            return
+        }
+        showKeyboard()
+        openedAutomatically = keyboardVisible
+    }
+
     func showKeyboard() {
         dismissShortcuts()
         if !shown { show() }
@@ -194,6 +210,7 @@ final class OverlayController {
     }
 
     func closeKeyboard() {
+        openedAutomatically = false
         dismissShortcuts()
         finishPress()
         keyboard.hide()
