@@ -28,6 +28,22 @@ private final class SimulatedFocus: InputFocusSource {
 
 @MainActor
 final class FocusedInputObserverTests: XCTestCase {
+    func testMissingEnabledAttributeCanUseWritabilityButAnAccessErrorCannot() throws {
+        var unsupported = AXError.attributeUnsupported
+        let missing = try XCTUnwrap(AXValueCreate(.axError, &unsupported))
+        let state = FocusedInputObserver.enabledState(missing)
+        XCTAssertEqual(state, true)
+        for writable in [true, false] {
+            XCTAssertEqual(FocusedInputObserver.editable(role: kAXTextAreaRole, subrole: nil, enabled: state,
+                                                        protected: nil, writable: writable), writable)
+        }
+        var denied = AXError.apiDisabled
+        let failure = try XCTUnwrap(AXValueCreate(.axError, &denied))
+        XCTAssertNil(FocusedInputObserver.enabledState(failure))
+        XCTAssertNil(FocusedInputObserver.enabledState(NSNull()))
+        XCTAssertEqual(FocusedInputObserver.enabledState(false), false)
+    }
+
     func testStartupBaselineSuppressesOnlyTheInitialFieldAndItsDuplicates() {
         var history = InputFocusHistory<Int>(includeCurrent: false)
         XCTAssertNil(history.receive(1))

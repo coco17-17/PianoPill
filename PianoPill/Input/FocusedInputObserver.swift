@@ -149,7 +149,7 @@ private actor AXInputFocusSource: InputFocusSource {
               let data = values as? [Any], data.count == attributes.count, !Task.isCancelled else { return nil }
         guard let editable = FocusedInputObserver.editable(
             role: data[0] as? String, subrole: data[1] as? String,
-            enabled: data[2] as? Bool, protected: data[3] as? Bool, writable: isWritable(field)
+            enabled: FocusedInputObserver.enabledState(data[2]), protected: data[3] as? Bool, writable: isWritable(field)
         ) else { return nil }
         return history.receive(editable ? field : nil)
     }
@@ -166,6 +166,16 @@ private actor AXInputFocusSource: InputFocusSource {
 }
 
 extension FocusedInputObserver {
+    nonisolated static func enabledState(_ value: Any) -> Bool? {
+        if let flag = value as? Bool { return flag }
+        // 某些可编辑的 NSTextView 不提供 AXEnabled. 仍须通过下方的可写性检查.
+        let raw = value as CFTypeRef
+        guard CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+        var error = AXError.failure
+        guard AXValueGetValue(raw as! AXValue, .axError, &error), error == .attributeUnsupported else { return nil }
+        return true
+    }
+
     nonisolated static func editable(role: String?, subrole: String?, enabled: Bool?, protected: Bool?,
                                      writable: @autoclosure () -> Bool?) -> Bool? {
         guard enabled == true, protected != true,
