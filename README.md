@@ -47,7 +47,7 @@ PianoPill 是为触屏操作设计的 macOS 原生屏幕键盘. 在文本框中�
 | --- | --- |
 | 打开或收起菜单 | 轻点或轻滑侧边条. 菜单可以打开键盘和剪贴板, 也可以直接全选、复制、粘贴、移到行尾、撤销、重做、回车或退格. |
 | 移动侧边条 | 长按约半秒再拖动. 松手后贴到最近的左边或右边, 并记住高度. 找不到时, 点菜单栏的键盘图标, 选择 **复位位置**. |
-| 切换外观 | 点菜单底部的 **切换到深色** 或 **切换到浅色**. 默认浅色, 重启后保留选择. |
+| 切换外观 | 点菜单底部的 **切换到深色** 或 **切换到浅色**. 默认浅色, 深色侧边条中间有一个浅色圆点. 重启后保留选择. |
 | 复用复制过的文字 | 在 **剪贴板历史** 中选择 **开启剪贴板历史**. 点一条记录将它复制回系统剪贴板, 再点 **粘贴** 插入. |
 
 剪贴板历史默认关闭. 开启时读取当前文本, 关闭面板后继续记录. 最多在内存中保留 30 条去重的普通文本, 单条上限为 10,000 个 UTF-8 字节. 快速连续复制可能漏掉中间项. 若读取暂停, 检查粘贴权限后点 **重试**.
@@ -78,9 +78,9 @@ PianoPill 是为触屏操作设计的 macOS 原生屏幕键盘. 在文本框中�
 2. 点 **定位当前应用** 核对运行路径. 如果列表中没有该副本, 用 `+` 添加并打开开关. 要检查某个 App 的权限, 先点入该 App 的文本框再打开向导. 支持按 App 授权时, 为自动弹出和听写选择目标 App.
 3. 返回后会自动检查, 也可以点 **重新检查**. 更新后若授权失效, 先核对副本并重启 PianoPill. 回到文本框重新输入, 之前受阻的按键不会补发.
 
-在 **常规** 中可调节侧边条尺寸, 选择界面语言, 或关闭自动弹出. 自动弹出只检查控件类型、保护标记和可编辑状态, 不读取文本. 密码框和只读控件不会触发. 离开文本框会收起自动打开的键盘, 手动打开的键盘需自行收起.
+在 **常规** 中可调节侧边条尺寸, 选择界面语言, 或关闭自动弹出. 访达搜索、系统设置搜索和聚焦也可以自动弹出键盘. 应用只检查控件类型、保护标记和可编辑状态, 不读取文本. 识别到密码框或只读控件时不触发. 离开文本框会收起自动打开的键盘, 手动打开的键盘需自行收起.
 
-从系统或用户的应用程序目录首次启动时, PianoPill 会尝试注册 **登录后自动启动**. 可在 **常规** 中关闭或查看待批准状态. 登录前的密码输入由 macOS 处理, 可点 **打开锁屏设置** 配置系统无障碍键盘.
+从系统或用户的应用程序目录首次启动时, PianoPill 会尝试注册 **登录后自动启动**. 可在 **常规** 中关闭或查看待批准状态. 输入登录密码时由 macOS 提供键盘. 点 **打开锁屏设置**, 在 **无障碍选项** 中启用 [无障碍键盘](https://support.apple.com/zh-cn/guide/mac-help/mchlaa57f797/27/mac/27).
 
 ## English
 
@@ -109,7 +109,7 @@ PianoPill is a native macOS keyboard designed for touch. Focus a text field to b
 | --- | --- |
 | Open or dismiss shortcuts | Tap or lightly swipe the handle. Open the keyboard or clipboard, or choose Select All, Copy, Paste, Line End, Undo, Redo, Return or Delete. |
 | Move the handle | Hold for about half a second, then drag. The handle docks to the nearer side and remembers its height. Choose **Reset Position** from the menu bar if you lose it. |
-| Switch themes | Choose **Switch to Dark Mode** or **Switch to Light Mode** at the bottom. PianoPill starts in light mode and saves your choice. |
+| Switch themes | Choose **Switch to Dark Mode** or **Switch to Light Mode** at the bottom. PianoPill starts in light mode and saves your choice. A pale dot marks the center of the dark handle. |
 | Reuse text | Choose **Clipboard History > Turn On Clipboard History**. Tap an item to copy it back to the system clipboard, then choose **Paste** to insert it. |
 
 History is off by default. Enabling it reads the current text and tracks new copies even with the panel closed. Up to 30 distinct plain text items stay in memory, each limited to 10,000 UTF-8 bytes. Rapid copies can skip intermediate items. If reading pauses, review paste access and tap **Retry**.
@@ -140,9 +140,9 @@ Click the keyboard icon in the menu bar and choose **Settings & Access > Access*
 2. Use **Show in Finder** to identify the running copy. Add it with `+` if missing and turn it on. To check a specific app, focus a field in that app and reopen the guide. Where available, select the target app for auto-show and Dictation.
 3. Return for an automatic check or click **Check Again**. If an update invalidates access, verify the running copy and restart PianoPill. Return to your field and try again. Blocked keys are discarded.
 
-Under **General**, change the handle size, set the interface language or disable automatic display. Auto-show checks control type, protection flags and editability without reading field contents. It skips secure and read-only controls. Leaving the field closes an automatically opened keyboard. A manually opened keyboard stays open.
+Under **General**, change the handle size, set the interface language or disable automatic display. Auto-show also works in Finder search, System Settings search and Spotlight. It checks control type, protection flags and editability without reading field contents. It skips recognized secure and read-only controls. Leaving the field closes an automatically opened keyboard. A manually opened keyboard stays open.
 
-On first launch from the system or user Applications folder, PianoPill tries to register **Open at login**. Turn it off or check for pending approval in **General**. macOS handles passwords before login. Use **Open Lock Screen Settings** to configure the system Accessibility Keyboard.
+On first launch from the system or user Applications folder, PianoPill tries to register **Open at login**. Turn it off or check for pending approval in **General**. macOS handles passwords before login. Click **Open Lock Screen Settings** and enable [Accessibility Keyboard](https://support.apple.com/guide/mac-help/mchlaa57f797/mac) under **Accessibility Options**.
 
 ## Build
 

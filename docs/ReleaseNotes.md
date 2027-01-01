@@ -49,3 +49,13 @@ For Apple silicon Macs running macOS 14 or later. The interface supports Simplif
 4. Keyboard input is checked separately from auto-show and Dictation. Select the target apps if your system offers per-app access. Updates may require fresh authorization. Return to the original field and retry any blocked input.
 
 The app and image are ad hoc signed and have no Apple notarization. Checksums and signatures can verify integrity but cannot establish publisher identity. If macOS blocks launch, verify the source and integrity first, then consult [Apple's guide to opening apps safely](https://support.apple.com/en-us/102445).
+
+## 可选操作, 移除隔离属性 / Optional removal of the quarantine attribute
+
+仅适用于已安装在 `/Applications` 的可信副本. 先确认来源并核对 DMG 的 SHA-256. 下方命令仅在签名验证成功后删除该副本的隔离属性, 会跳过相应的首次打开检查. 这一步不会授予键盘或听写权限. 安装包和应用不会自动执行这条命令.
+
+Use this only for a trusted copy installed in `/Applications` after checking the source and DMG checksum. The command removes that copy's quarantine attribute only if signature verification succeeds. This skips the associated first-open check. Keyboard and Dictation access still require separate setup. Neither the installer nor the app runs this command.
+
+```sh
+codesign --verify --deep --strict /Applications/PianoPill.app && xattr -d com.apple.quarantine /Applications/PianoPill.app
+```
