@@ -30,6 +30,17 @@ final class Preferences: ObservableObject {
             if oldValue != size { onResize?() }
         }
     }
+    @Published var edgeHiding: Bool {
+        didSet {
+            defaults.set(edgeHiding, forKey: "edgeHiding")
+            if !edgeHiding { dockedEdge = nil }
+            if oldValue != edgeHiding { onResize?() }
+        }
+    }
+    var dockedEdge: DockEdge? {
+        get { edgeHiding ? defaults.string(forKey: "dockedEdge").flatMap(DockEdge.init) : nil }
+        set { defaults.set(newValue?.rawValue, forKey: "dockedEdge") }
+    }
     @Published var split: Bool {
         didSet {
             defaults.set(split, forKey: "splitKeyboard")
@@ -62,6 +73,7 @@ final class Preferences: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         size = defaults.string(forKey: "pillSize").flatMap(PillSize.init) ?? .medium
+        edgeHiding = defaults.object(forKey: "edgeHiding") as? Bool ?? true
         split = defaults.bool(forKey: "splitKeyboard")
         voiceMode = defaults.string(forKey: "voiceMode").flatMap(VoiceMode.init) ?? .dictation
         voiceBinding = VoiceBinding.restore(from: defaults)

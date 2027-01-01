@@ -174,3 +174,53 @@ final class HintView: NSView {
         Ink.label(message, at: bounds.center, size: 13, maxWidth: bounds.width - 24)
     }
 }
+
+@MainActor
+final class EdgeHandle: PressSurface {
+    var edge: DockEdge = .right { didSet { needsDisplay = true } }
+    var onReveal: ((CGFloat) -> Void)?
+    private var origin: CGPoint?
+    private var pull: CGFloat = 0 { didSet { needsDisplay = true } }
+
+    override func pressBegan(at point: CGPoint, time: TimeInterval) {
+        guard origin == nil else { return }
+        origin = point
+        pull = 0
+    }
+
+    override func pressMoved(at point: CGPoint, time: TimeInterval) {
+        guard let origin else { return }
+        pull = edge.distance(from: origin, to: point)
+    }
+
+    override func pressEnded(at point: CGPoint, time: TimeInterval) {
+        guard let origin else { return }
+        let distance = edge.distance(from: origin, to: point)
+        pressCancelled()
+        if distance >= 22 { onReveal?(distance) }
+    }
+
+    override func pressCancelled() {
+        origin = nil
+        pull = 0
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let onReveal else { return false }
+        onReveal(60)
+        return true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let distance = 6 + min(pull * 0.36, 12)
+        let x = edge == .left ? distance : bounds.width - distance
+        let length = min(bounds.height, origin == nil ? 64 : 80)
+        let rect = CGRect(x: x - 2.5, y: bounds.midY - length / 2, width: 5, height: length)
+        let line = NSBezierPath(roundedRect: rect, xRadius: 2.5, yRadius: 2.5)
+        Ink.graphite.withAlphaComponent(0.65).setStroke()
+        line.lineWidth = 2
+        line.stroke()
+        let sky = NSColor(srgbRed: 0.36, green: 0.71, blue: 1, alpha: 1)
+        NSGradient(starting: origin == nil ? sky : .white, ending: Ink.mint)?.draw(in: line, angle: 90)
+    }
+}

@@ -24,6 +24,12 @@ final class OverlayController {
     private let diagnostics: Diagnostics
     private let sink: EventSink
     private let ball: BallView
+    private let handle = EdgeHandle(frame: .zero)
+    private(set) lazy var edgePanel: PillPanel = {
+        let panel = PillPanel(content: handle)
+        panel.hasShadow = false
+        return panel
+    }()
     private let sources: InputSources
     private let shortcuts = ShortcutView(frame: CGRect(origin: .zero, size: ShortcutView.size))
     let history = ClipboardHistory()
@@ -62,6 +68,7 @@ final class OverlayController {
         self.sources = sources
         self.sink = sink
         ball = BallView(frame: CGRect(origin: .zero, size: preferences.size.size))
+        handle.onReveal = { [weak self] distance in self?.reveal(distance: distance) }
         ball.onDown = { [weak self] point, time in self?.begin(at: point, time: time) }
         ball.onMove = { [weak self] point, time in self?.move(to: point, time: time) }
         ball.onUp = { [weak self] point, time in self?.end(at: point, time: time) }
@@ -99,6 +106,9 @@ final class OverlayController {
         ball.setAccessibilityElement(true)
         ball.setAccessibilityRole(.button)
         ball.setAccessibilityLabel(L10n.text("悬浮球快捷键", "Floating shortcuts"))
+        handle.setAccessibilityElement(true)
+        handle.setAccessibilityRole(.button)
+        handle.setAccessibilityLabel(L10n.text("向内滑动显示悬浮球", "Swipe inward to reveal the ball"))
         shortcuts.setAccessibilityLabel(L10n.text("键盘、剪贴板和编辑快捷键", "Keyboard, clipboard and editing shortcuts"))
         shortcuts.needsDisplay = true
         if keyboardVisible { showKeyboard() }
@@ -115,9 +125,11 @@ final class OverlayController {
         closeKeyboard()
         fadeTask?.cancel()
         pillPanel.orderOut(nil)
+        edgePanel.orderOut(nil)
     }
 
     func reset() {
+        preferences.dockedEdge = nil
         preferences.center = nil
         show()
     }
@@ -130,11 +142,42 @@ final class OverlayController {
         let center = preferences.center
         let previous = screens.first { $0.frame.contains(center ?? .zero) }
         guard let screen = previous ?? screens.first else { return }
-        let frame = screen.pill(size: preferences.size.size, at: previous == nil ? nil : center)
+        var point = previous == nil ? nil : center
+        if let edge = preferences.dockedEdge {
+            point = CGPoint(x: edge == .left ? screen.visible.minX : screen.visible.maxX, y: point?.y ?? screen.visible.midY)
+        }
+        let frame = screen.pill(size: preferences.size.size, at: point)
         pillPanel.setFrame(frame, display: true)
-        pillPanel.orderFrontRegardless()
         preferences.center = frame.center
+        presentBall(in: screen)
         if expanded { showKeyboard() }
+        wake()
+    }
+
+    private func presentBall(in screen: DisplayArea) {
+        if let edge = preferences.dockedEdge {
+            pillPanel.orderOut(nil)
+            handle.edge = edge
+            edgePanel.setFrame(screen.edgeHandle(on: edge, y: pillPanel.frame.midY), display: true)
+            edgePanel.orderFrontRegardless()
+        } else {
+            edgePanel.orderOut(nil)
+            pillPanel.orderFrontRegardless()
+        }
+        avoidKeyboard()
+    }
+
+    private func reveal(distance: CGFloat) {
+        guard shown, let edge = preferences.dockedEdge,
+              let screen = DisplayArea.screens.nearest(to: edgePanel.frame.center) else { return }
+        let x = edge == .left ? screen.visible.minX : screen.visible.maxX
+        let inset = min(screen.visible.width / 2, max(pillPanel.frame.width / 2 + 40, distance))
+        let point = CGPoint(x: x + edge.inward * inset, y: edgePanel.frame.midY)
+        let frame = screen.pill(size: preferences.size.size, at: point)
+        preferences.dockedEdge = nil
+        preferences.center = frame.center
+        pillPanel.setFrame(frame, display: true)
+        presentBall(in: screen)
         wake()
     }
 
@@ -156,22 +199,27 @@ final class OverlayController {
         keyboard.hide()
         if let center = preferences.center, let screen = DisplayArea.screens.nearest(to: center) {
             pillPanel.setFrameOrigin(screen.pill(size: preferences.size.size, at: center).origin)
+            if let edge = preferences.dockedEdge {
+                edgePanel.setFrame(screen.edgeHandle(on: edge, y: center.y), display: true)
+            }
         }
         wake()
     }
 
     private func avoidKeyboard() {
-        let frame = pillPanel.frame
+        let panel = preferences.dockedEdge == nil ? pillPanel : edgePanel
+        let frame = panel.frame
         guard let screen = DisplayArea.screens.nearest(to: frame.center),
               let obstacle = keyboard.panels.values.first(where: { $0.frame.intersects(frame) })?.frame else { return }
         let above = obstacle.maxY + frame.height / 2 + 10
         let below = obstacle.minY - frame.height / 2 - 10
         let y = above + frame.height / 2 <= screen.visible.maxY - 6 ? above : below
         let proposed = screen.floatingRect(size: frame.size, center: CGPoint(x: frame.midX, y: y))
-        pillPanel.setFrameOrigin(proposed.origin)
+        panel.setFrameOrigin(CGPoint(x: frame.minX, y: proposed.minY))
     }
 
     func cancel() {
+        handle.pressCancelled()
         if let current = press, ball.dragging,
            let display = DisplayArea.screens.nearest(to: current.center) {
             pillPanel.setFrameOrigin(display.pill(size: preferences.size.size, at: current.center).origin)
@@ -191,7 +239,7 @@ final class OverlayController {
     private func wake() {
         fadeTask?.cancel()
         pillPanel.alphaValue = 1
-        guard shown, press == nil, !menuOpen, !keyboardVisible else { return }
+        guard shown, preferences.dockedEdge == nil, press == nil, !menuOpen, !keyboardVisible else { return }
         fadeTask = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(10)) } catch { return }
             guard let self, shown, press == nil, !menuOpen, !keyboardVisible else { return }
@@ -208,7 +256,8 @@ final class OverlayController {
             wake()
             return
         }
-        guard shown, let screen = DisplayArea.screens.nearest(to: pillPanel.frame.center) else { return }
+        guard shown, preferences.dockedEdge == nil,
+              let screen = DisplayArea.screens.nearest(to: pillPanel.frame.center) else { return }
         keyboard.cancel()
         menuSession = dispatcher.begin()
         shortcuts.keyboardVisible = keyboardVisible
@@ -307,6 +356,12 @@ final class OverlayController {
         case .drag:
             moveBall(current, to: point)
             preferences.center = pillPanel.frame.center
+            if preferences.edgeHiding,
+               let screen = DisplayArea.screens.nearest(to: pillPanel.frame.center),
+               let edge = screen.dockingEdge(for: pillPanel.frame) {
+                preferences.dockedEdge = edge
+                presentBall(in: screen)
+            }
         case .tap:
             if !current.wasOpen, ball.contains(ball.convert(pillPanel.convertPoint(fromScreen: point), from: nil)) {
                 toggleShortcuts()

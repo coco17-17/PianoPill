@@ -68,14 +68,15 @@ struct SettingsView: View {
             LabeledContent(L10n.text("悬浮球位置", "Position")) {
                 Button(L10n.text("恢复默认位置", "Reset Position"), action: onReset)
             }
+            Toggle(L10n.text("贴边自动隐藏悬浮球", "Hide the ball at screen edges"), isOn: $preferences.edgeHiding)
             Toggle(L10n.text("分体键盘", "Split keyboard"), isOn: $preferences.split)
         }
         Section(L10n.text("操作方法", "Controls")) {
             Label(L10n.text("轻点悬浮球显示快捷键, 选择打开键盘. 点键盘顶栏的麦克风进行语音输入.",
                             "Tap the ball for shortcuts, choose Open Keyboard, then tap the mic for voice input."),
                   systemImage: "keyboard")
-            Label(L10n.text("长按悬浮球半秒后拖动, 松手保存位置. 再次轻点可收起快捷键.",
-                            "Hold the ball for half a second and drag. Release to save its position. Tap again to hide shortcuts."),
+            Label(L10n.text("长按半秒拖动悬浮球, 在左侧或右侧边缘松手可隐藏. 按住细线向屏幕内滑动即可拉回.",
+                            "Hold for half a second and drag. Release at either side to hide the ball. Swipe the line inward to bring it back."),
                   systemImage: "hand.draw")
             Label(L10n.text("按住空格滑动可移动光标. Shift、Control、Option 和 Command 可组合, 作用于下一个键.",
                             "Slide on Space to move the caret. Combine Shift, Control, Option and Command for the next key."),

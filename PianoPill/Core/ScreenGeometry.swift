@@ -1,6 +1,17 @@
 import CoreGraphics
 import Foundation
 
+enum DockEdge: String {
+    case left, right
+
+    var inward: CGFloat { self == .left ? 1 : -1 }
+
+    func distance(from start: CGPoint, to end: CGPoint) -> CGFloat {
+        let dx = (end.x - start.x) * inward
+        return dx > abs(end.y - start.y) ? dx : 0
+    }
+}
+
 struct DisplayArea {
     let frame: CGRect
     let visible: CGRect
@@ -20,6 +31,20 @@ struct DisplayArea {
     func pill(size: CGSize, at center: CGPoint?) -> CGRect {
         let fallback = CGPoint(x: visible.maxX - size.width / 2 - 28, y: visible.midY)
         return floatingRect(size: size, center: center ?? fallback)
+    }
+
+    func dockingEdge(for ball: CGRect) -> DockEdge? {
+        if ball.minX - visible.minX <= 18 { return .left }
+        if visible.maxX - ball.maxX <= 18 { return .right }
+        return nil
+    }
+
+    func edgeHandle(on edge: DockEdge, y: CGFloat) -> CGRect {
+        let height = min(94, visible.height)
+        let width: CGFloat = 26
+        let x = edge == .left ? visible.minX : visible.maxX - width
+        let top = min(visible.maxY - height, max(visible.minY, y - height / 2))
+        return CGRect(x: x, y: top.rounded(), width: width, height: height)
     }
 
     func shortcuts(size: CGSize, nextTo ball: CGRect, avoiding panels: [CGRect]) -> CGRect {
