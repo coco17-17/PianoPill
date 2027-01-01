@@ -46,6 +46,14 @@ On the preceding installed build `457c31a`, the tester confirmed the keyboard ap
 | 触屏输入 / Touch input | 用户确认在平板锁屏界面看到系统键盘, 点按输入密码并成功解锁. / The user confirmed that the system keyboard appeared on the locked tablet and that tapping it to enter the password unlocked the session. |
 | 首次登录 / First login | 登录窗口已启用无障碍键盘. 按用户要求保留当前桌面, 没有注销或重启, 未复测首次登录. / Accessibility Keyboard was enabled for the login window. The existing desktop session was preserved. First login after restart was not retested. |
 
+### 图形安装工具 / Graphical installer
+
+2027-01-02 · Apple silicon · macOS 27.3.1 (26C91)
+
+在开发机上解压图形版 ZIP, 打开 `PianoPill Lock Keyboard.app` 并点击安装. 已核对助手文件与安装包内的可执行文件一致, 登录项有效且进程在运行. 取消卸载后再次打开仍显示卸载选项. 确认卸载后, 助手文件、登录项和运行中的服务均已移除. 另外用 v0.1.1 原版 ZIP 安装后, 也通过图形界面成功卸载. 测试未更改平板上的安装.
+
+On the development Mac, the GUI installed the bundled executable and registered a running login agent. Cancelling removal kept the uninstall option available. Confirming removal cleared the files and service. The same GUI also removed a helper installed from the original v0.1.1 ZIP. The tablet installation was left in place.
+
 ## 实机复核 / Device checklist
 
 先按[权限与登录](../README.md#权限与登录)完成设置, 在空白文稿中测试. Follow [Access and login](../README.en.md#access-and-login) and use a blank document.

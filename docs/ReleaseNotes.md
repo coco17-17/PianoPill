@@ -2,40 +2,34 @@
 
 ## 简体中文
 
-本次新增独立的锁屏键盘助手. 如果桌面上的 PianoPill 已经获得授权, 只需安装助手 ZIP, 可以保留原来的桌面应用和权限.
+**[下载锁屏键盘助手图形版 ZIP](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-GUI-arm64.zip)** · [SHA-256](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-GUI-arm64.zip.sha256)
 
-| 下载文件 | 用途 |
-| --- | --- |
-| [PianoPill-0.1.1-arm64.dmg](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg) | 桌面主程序. 将 `PianoPill.app` 拖入应用程序目录. 更新后可能需要重新授权. |
-| [PianoPillLockKeyboard-0.1.1-arm64.zip](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-arm64.zip) | 独立助手、安装脚本、说明和许可证. 由当前用户单独安装. |
+在访达中双击即可安装或卸载, 无需使用终端. 助手只为当前用户安装. 已授权的桌面版 PianoPill 可以继续使用.
 
-### 锁屏键盘
+1. **安装**. 双击 ZIP 解压, 打开文件夹, 双击 **PianoPill Lock Keyboard.app**, 点 **安装**. 请保留这个应用.
+2. **测试**. 在 **系统设置 > 无障碍 > 键盘** 中打开无障碍键盘的详情, 关闭 **闲置一段时间后淡化面板**. 使用 PianoPill 时保持桌面的系统无障碍键盘关闭. 按 Control+Command+Q 锁屏, 屏幕亮起时助手会打开系统键盘, 熄屏或解锁后恢复原设置.
+3. **卸载**. 解锁后再次双击同一个应用, 点 **卸载**. 它也能识别原版助手. 已经正常使用的用户无需重装.
 
-1. 在 **系统设置 > 无障碍 > 键盘** 中打开无障碍键盘的详情, 关闭 **闲置一段时间后淡化面板**. 桌面使用 PianoPill 时, 保持系统无障碍键盘关闭.
-2. 在 **系统设置 > 锁屏 > 无障碍选项** 中单独启用 **无障碍键盘**, 供开机首次登录使用. 助手在用户登录后启动.
-3. 校验 ZIP 后解压, 在解压目录中以当前用户运行 `./manage.sh install`. 已安装旧版助手时, 先在解锁状态运行 `./manage.sh uninstall`. 不要使用 sudo.
-4. 按 Control+Command+Q 锁屏测试. 助手在锁屏亮起时打开系统键盘, 熄屏或解锁后恢复原设置. 它不接收按键或读取密码框.
+**首次登录**. 助手在登录后启动. 开机登录窗口的键盘由 macOS 提供, 请在 **系统设置 > 锁屏 > 无障碍选项** 中单独启用 **无障碍键盘**. 已在 Xiaomi Pad 8 Pro 上验证触屏输入密码解锁和唤醒后重新显示键盘, 未重启验证首次登录.
 
-在 Xiaomi Pad 8 Pro 的 macOS 27.3 上已验证触屏输入密码解锁和唤醒后重新显示键盘. 本轮未重启验证首次登录. [助手说明](https://github.com/coco17-17/PianoPill/blob/v0.1.1/LockScreen/README.md) · [验证记录](https://github.com/coco17-17/PianoPill/blob/v0.1.1/docs/Verification.md)
+### 其他下载
+
+- [桌面版 DMG](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg). 打开后将 `PianoPill.app` 拖入应用程序目录. 更新桌面版可能需要重新授权.
+- [原版助手 ZIP](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-arm64.zip). 保留原文件及校验值. 需要双击安装和卸载时请下载文件名带 `GUI` 的图形版.
+
+图形版是追加附件, 对应[源代码 5ffe8e2](https://github.com/coco17-17/PianoPill/commit/5ffe8e257baab6617e4c3a5672d30466106cbb58). [助手说明](https://github.com/coco17-17/PianoPill/blob/5ffe8e257baab6617e4c3a5672d30466106cbb58/LockScreen/README.md) · [验证记录](https://github.com/coco17-17/PianoPill/blob/main/docs/Verification.md)
 
 ## SHA-256
 
-下载所选安装包和同名的 `.sha256` 文件, 放在同一目录, 运行对应的一行命令. 结果应为 `OK`. 应用、镜像和助手程序使用 ad hoc 签名, 未经 Apple 公证.
-
-Download the matching `.sha256` file alongside your chosen package. Run the corresponding command and check for `OK`. The app, disk image and helper executable are ad hoc signed and have no Apple notarization.
-
-```sh
-shasum -a 256 -c PianoPill-0.1.1-arm64.dmg.sha256
-shasum -a 256 -c PianoPillLockKeyboard-0.1.1-arm64.zip.sha256
-```
+每个安装包都提供同名的 `.sha256` 文件, 可用于核对下载文件的 SHA-256 值. 各安装包使用 ad hoc 签名, 未经 Apple 公证. 如果首次打开受阻, 请先核实下载来源, 参阅 [Apple 的打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac).
 
 ## English
 
-This release adds a standalone lock screen keyboard helper for Apple silicon. If your desktop copy of PianoPill already has the permissions it needs, install just the helper ZIP to keep that copy and its permissions.
+[Download the lock screen helper GUI ZIP](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-GUI-arm64.zip). The original ZIP and desktop DMG are unchanged. You can keep your authorized copy of PianoPill and any working installation of the helper.
 
-- **Desktop app**. Open the DMG and drag `PianoPill.app` into Applications. An update may require fresh authorization.
-- **Lock screen helper**. In **System Settings > Accessibility > Keyboard**, open Accessibility Keyboard options and turn off **Fade panel after inactivity**. Keep the desktop Accessibility Keyboard off when using PianoPill.
-- **First login after startup**. Enable **Accessibility Keyboard** separately in **System Settings > Lock Screen > Accessibility Options**. The helper starts after sign-in.
-- **Install**. Verify and extract the ZIP. In the extracted folder, run `./manage.sh install` as the signed-in user without sudo. To replace an earlier helper, run `./manage.sh uninstall` first from an unlocked desktop.
+- **Install**. Extract the ZIP in Finder, double-click **PianoPill Lock Keyboard.app** and click **Install**. Keep this app for removal.
+- **Test**. Turn off **Fade panel after inactivity** in Accessibility Keyboard options. Keep the desktop Accessibility Keyboard off when using PianoPill. Press Control+Command+Q to test. The helper shows the system keyboard on the locked screen and restores your settings on display sleep or unlock.
+- **Uninstall**. Open the same app again and click **Uninstall**. This also works with the original helper. Neither operation requires Terminal.
+- **First login after startup**. Enable **Accessibility Keyboard** separately in **System Settings > Lock Screen > Accessibility Options**. The helper starts after sign-in. Touch password entry and wake were tested on a Xiaomi Pad 8 Pro. First login after reboot was not retested.
 
-Press Control+Command+Q to test. The helper opens the macOS keyboard when the locked screen wakes and restores the previous setting on display sleep or unlock. It does not receive keystrokes or read password fields. Touch password entry and wake were tested on a Xiaomi Pad 8 Pro running macOS 27.3. First login after reboot was not retested.
+Each package has a matching `.sha256` checksum. The software is ad hoc signed and has no Apple notarization. If macOS blocks the installer, verify the source and consult [Apple's guide](https://support.apple.com/guide/mac-help/mh40616/mac).
