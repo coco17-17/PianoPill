@@ -1,5 +1,15 @@
 # PianoPill 0.1.0
 
+## SHA-256
+
+在同一次构建的 DMG 和校验文件所在目录运行. 结果应为 `OK`, 否则请停止安装.
+
+Run this in the folder containing both files from the same build. Stop if the result is not `OK`.
+
+```sh
+shasum -a 256 -c PianoPill-0.1.0-arm64.dmg.sha256
+```
+
 ## 简体中文
 
 适用于运行 macOS 14 或更高版本的 Apple Silicon Mac. 界面支持简体中文和英文.
@@ -13,9 +23,12 @@
 
 ### 安装与验证
 
-1. 从可信构建取得同一版本的 `.dmg` 和 `.dmg.sha256`, 放在同一个空目录中. 在该目录运行下方的 SHA-256 校验命令, 结果应为 `OK`. 若校验失败, 请停止安装.
-2. 打开镜像, 将 `PianoPill.app` 拖入 `Applications`, 弹出镜像后从应用程序目录启动. 在菜单栏选择 **PianoPill > 设置与权限 > 权限 > 打开系统设置**. 在 **隐私与安全性** 中进入向导标出的项目, 点 `+` 添加此应用并打开开关. 用 **定位当前应用** 核对路径. 返回后自动检查, 也可点 **重新检查**. 支持按 App 授权的系统还需选择目标 App.
-3. 应用与镜像使用 ad hoc 匿名签名, 未经 Apple 公证. 验签可以检查文件完整性, 无法确认发布者身份. 更新可能需要重新授权. 如果 macOS 阻止打开, 仅在信任来源并核对校验和后考虑下方的可选命令. 它在验签成功后移除已安装应用的隔离属性, 会跳过相应的首次打开检查. 它不会授予输入或听写权限.
+1. 从可信来源取得 `PianoPill-0.1.0-arm64.dmg` 和配套的 `.dmg.sha256`. 按文首命令校验. 相同版本号的不同构建可能有不同的校验值.
+2. 打开镜像, 将蓝色键盘图标的 `PianoPill.app` 拖入 `Applications`. 弹出镜像后从应用程序目录启动. 镜像卷的图标下方有银色驱动器, 用来区分应用和安装盘.
+3. 点菜单栏的键盘图标, 选择 **设置与权限 > 权限 > 打开系统设置**. 在 **隐私与安全性** 中进入向导标出的项目, 用 **定位当前应用** 核对路径. 点 `+` 添加应用并打开开关. 返回后自动检查, 也可点 **重新检查**.
+4. 键盘输入与自动弹出、系统听写分开检查. 按 App 授权时还需选择目标 App. 更新后可能需要重新授权. 授权成功后, 请回到原文本框重新输入.
+
+应用和镜像均使用 ad hoc 签名, 未经 Apple 公证. 校验和与签名可以检查完整性, 无法确认发布者身份. 如果 macOS 阻止打开, 先核实来源和完整性, 再参考 [Apple 的安全打开说明](https://support.apple.com/zh-cn/102445).
 
 ## English
 
@@ -30,18 +43,9 @@ For Apple silicon Macs running macOS 14 or later. The interface supports Simplif
 
 ### Installation and verification
 
-1. Put the matching `.dmg` and `.dmg.sha256` from a trusted build in an otherwise empty folder. Run the SHA-256 check below from that folder. Stop if it does not report `OK`.
-2. Drag `PianoPill.app` from the image into `Applications`, eject the image and launch the installed copy. Choose **PianoPill > Settings & Access > Access > Open System Settings** from the menu bar. Under **Privacy & Security**, open the pane named in the guide. Click `+` to add the app and turn it on. **Show in Finder** locates the exact copy. Access is checked on return or when you select **Check Again**. Select the target apps if your system offers per-app access.
-3. The app and image use ad hoc signatures and have no Apple notarization. Verification checks integrity but cannot establish publisher identity. Updates may require fresh authorization. If macOS blocks launch, consider the optional command below only after confirming the source and checksum. It removes the installed app’s quarantine attribute after signature verification, bypassing the associated first-launch check. It does not grant typing or Dictation access.
+1. Get `PianoPill-0.1.0-arm64.dmg` and its matching `.dmg.sha256` from a trusted source. Run the command at the top. Different builds of the same version can have different checksums.
+2. Open the image and drag `PianoPill.app` into `Applications`. Eject the image and launch the installed copy. The blue keyboard marks the app. A silver drive below it identifies the mounted installer.
+3. Click the keyboard icon in the menu bar and choose **Settings & Access > Access > Open System Settings**. Under **Privacy & Security**, open the pane named in the guide. Use **Show in Finder** to locate the running copy, add it with `+` and turn it on. Return for an automatic check or click **Check Again**.
+4. Keyboard input is checked separately from auto-show and Dictation. Select the target apps if your system offers per-app access. Updates may require fresh authorization. Return to the original field and retry any blocked input.
 
-### 校验镜像 / Verify the disk image
-
-```sh
-shasum -a 256 -c PianoPill-*-arm64.dmg.sha256
-```
-
-### 可选手动操作 / Optional manual step
-
-```sh
-codesign --verify --deep --strict /Applications/PianoPill.app && xattr -d com.apple.quarantine /Applications/PianoPill.app
-```
+The app and image are ad hoc signed and have no Apple notarization. Checksums and signatures can verify integrity but cannot establish publisher identity. If macOS blocks launch, verify the source and integrity first, then consult [Apple's guide to opening apps safely](https://support.apple.com/en-us/102445).
