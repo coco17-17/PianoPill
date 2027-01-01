@@ -28,8 +28,8 @@ struct AccessGuide: View {
                              "Access confirmed. Return to your text field and try again. Previous keys will not be resent.")
         }
         if diagnostics.needsTarget(kind) {
-            return L10n.text("请先回到需要输入的 App, 点入文本框后再打开此向导.",
-                             "Focus a text field in the app you want to use, then reopen this guide.")
+            return L10n.text("可以先在系统设置中添加 PianoPill. 要检查具体 App 的权限, 点入该 App 的文本框后再打开此向导.",
+                             "Add PianoPill in System Settings. To check access to a specific app, focus a text field in that app and reopen this guide.")
         }
         switch kind {
         case .keyboard:
@@ -63,7 +63,7 @@ struct AccessGuide: View {
                     showManual.toggle()
                 }
             }
-            if (!ready || showManual) && !diagnostics.needsTarget(kind) {
+            if !ready || showManual {
                 Divider()
                 VStack(alignment: .leading, spacing: 10) {
                     Text(L10n.text("系统设置 > 隐私与安全性 > \(Permissions.controlPane)",
@@ -88,7 +88,7 @@ struct AccessGuide: View {
                         Text(L10n.text("尚未确认权限. 若开关已打开, 请重启 PianoPill. 仍未生效时, 移除旧副本并重新添加上方路径对应的应用.",
                                        "Access not confirmed. If the switch is on, restart PianoPill. If needed, remove the old entry and add the copy shown above."))
                             .foregroundStyle(.orange)
-                    } else if !ready {
+                    } else if !ready && !diagnostics.needsTarget(kind) {
                         Text(L10n.text("返回这里时会自动检查权限.", "Access is checked automatically when you return."))
                             .foregroundStyle(.secondary)
                     }
@@ -148,11 +148,13 @@ struct AccessGuide: View {
         let addCurrent = L10n.text("点 + 添加下方的 PianoPill.app, 然后打开它旁边的开关. 如果已在列表中, 直接打开开关即可.",
                                    "Click + to add the PianoPill.app shown below, then turn it on. If it’s already listed, just turn it on.")
         if Permissions.supportsAppSelection {
-            if kind != .keyboard, let target = diagnostics.target {
+            if kind == .keyboard {
+                return addCurrent + L10n.text(" 仅授权某个 App 后, 发送按键仍可能不可用.",
+                                             " Access to one app may not allow key presses.")
+            }
+            if let target = diagnostics.target {
                 return addCurrent + L10n.text(" 再点信息按钮选择 \(target.name).", " Click Info and select \(target.name).")
             }
-            return addCurrent + L10n.text(" 仅授权某个 App 后, 发送按键仍可能不可用.",
-                                         " Access to one app may not allow key presses.")
         }
         return addCurrent
     }
