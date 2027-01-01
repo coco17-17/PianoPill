@@ -84,6 +84,8 @@ Under **General**, change the handle size, set the interface language or disable
 
 On first launch from the system or user Applications folder, PianoPill tries to register **Open at login**. Turn it off or check for pending approval in **General**. macOS handles passwords before login. Click **Open Lock Screen Settings** and enable [Accessibility Keyboard](https://support.apple.com/guide/mac-help/mchlaa57f797/mac) under **Accessibility Options**.
 
+The optional [lock screen helper](LockScreen/README.md) opens the macOS Accessibility Keyboard when you lock an existing session and restores your settings on unlock. Install it separately from the 0.1.0 DMG. To keep the keyboard visible while waiting, turn off **Fade panel after inactivity** in Accessibility Keyboard options.
+
 ## Build
 
 Use Xcode 26 or later on an Apple silicon Mac. Open the shared scheme in `PianoPill.xcodeproj` or run these commands at the repository root.

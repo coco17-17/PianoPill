@@ -34,6 +34,17 @@ Xiaomi Pad 8 Pro · macOS 27.3 (26C5035r) · arm64
 
 On the preceding installed build `457c31a`, the tester confirmed the keyboard appeared above Spotlight and that tapping Voice started and stopped Dictation with matching visual feedback. The keyboard moved to layer 25 above Spotlight at layer 23. The Dictation check observed menu state and whether the blank test field received text. No audio, transcript or search text was saved.
 
+## 独立锁屏助手 / Standalone lock screen helper
+
+2027-01-01 · Xiaomi Pad 8 Pro · macOS 27.3 (26C5035r) · [安装与卸载](../LockScreen/README.md)
+
+| 范围 / Scope | 观察结果 / Observations |
+| --- | --- |
+| 桌面 / Desktop | 原版 PianoPill 主程序的 SHA-256 保持不变. 按键、辅助功能和登录项检查均通过. / The installed PianoPill executable retained its checksum and passed event, accessibility and login item checks. |
+| 隐藏设置 / Fading | 系统选项原为闲置 15 秒后淡化 100%. 在系统设置中关闭后重新打开页面核对, 闲置超过 26 秒时仍检测到 538 x 294 的系统键盘窗口. / Disabled the 100% fade after 15 seconds and reopened Settings to verify. The 538 x 294 keyboard window remained in the on-screen list after 26 seconds of inactivity. |
+| 熄屏、唤醒和解锁 / Display and unlock | 熄屏后系统键盘进程退出, 唤醒到锁屏后重新打开. 返回桌面后系统键盘关闭, PianoPill 分体键盘仍在. / The system keyboard exited on display sleep and reopened on wake while locked. Back on the desktop the system keyboard was off and the split PianoPill keyboard was visible. |
+| 首次登录 / First login | 登录窗口已启用无障碍键盘. 本次没有注销或重启. 窗口信息不能证明密码输入成功. / Accessibility Keyboard was enabled for the login window. No sign-out or reboot was performed. Window metadata alone cannot verify password entry. |
+
 ## 实机复核 / Device checklist
 
 先按[权限与登录](../README.md#权限与登录)完成设置, 在空白文稿中测试. Follow [Access and login](../README.en.md#access-and-login) and use a blank document.
