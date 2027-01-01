@@ -68,7 +68,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           image="PianoPill-${GITHUB_REF_NAME#v}-arm64.dmg"
-          helper="PianoPillLockKeyboard-${GITHUB_REF_NAME#v}-arm64.zip"
+          helper="PianoPillLockKeyboard-${GITHUB_REF_NAME#v}-GUI-arm64.zip"
           sha256sum --check --strict "$image.sha256" "$helper.sha256"
           gh release create "$GITHUB_REF_NAME" "$image" "$image.sha256" "$helper" "$helper.sha256" \
             --repo "$GITHUB_REPOSITORY" --verify-tag \

@@ -1,42 +1,30 @@
 # PianoPill 锁屏键盘助手
 
-助手单独安装在当前用户的 macOS 会话中, 不替换已授权的 PianoPill. 锁屏亮着时, 助手打开 macOS 无障碍键盘. 熄屏或解锁后, 助手恢复原设置, 只退出自己启动的键盘. 桌面继续使用 PianoPill.
+## 安装
 
-## 使用
+1. 在访达中双击 ZIP 解压, 打开解压后的文件夹.
+2. 双击 **PianoPill Lock Keyboard.app**, 点 **安装**. 看到安装成功提示后点 **好**. 请保留这个应用, 以后也用它卸载.
+3. 在 **系统设置 > 无障碍 > 键盘** 中点无障碍键盘旁的详情按钮, 关闭 **闲置一段时间后淡化面板**. 使用桌面版 PianoPill 时, 将桌面的系统无障碍键盘开关保持关闭.
+4. 开机首次登录前由 macOS 提供键盘. 请在 **系统设置 > 锁屏 > 无障碍选项** 中单独打开 **无障碍键盘**. 参见 [Apple 登录窗口说明](https://support.apple.com/zh-cn/guide/mac-help/mchlaa57f797/27/mac/27).
 
-1. 在 **系统设置 > 无障碍 > 键盘** 中点无障碍键盘旁的详情按钮, 关闭 **闲置一段时间后淡化面板**. 将桌面的无障碍键盘开关保持关闭.
-2. 在 **系统设置 > 锁屏 > 无障碍选项** 单独打开 **无障碍键盘**. 开机首次登录前由 macOS 处理, 此时用户助手尚未运行. 参见 [Apple 登录窗口说明](https://support.apple.com/zh-cn/guide/mac-help/mchlaa57f797/27/mac/27).
-3. 在已登录的平板上解压独立安装包. 在解压目录内以当前用户运行下列命令. 不要用 sudo.
+助手只为当前用户安装, 登录后自动启动. 按 Control+Command+Q 锁屏测试. 屏幕亮起时, 助手打开系统无障碍键盘. 熄屏或解锁后恢复原设置. 桌面继续使用 PianoPill, 原有授权保持不变. 如果已打开系统键盘、切换控制或停留, 助手会保留现有设置.
 
-```sh
-./manage.sh install
-```
+安装工具使用 ad hoc 签名, 未经 Apple 公证. 如果首次打开受阻, 请先核实下载来源, 参阅 [Apple 的打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac).
 
-按 Control+Command+Q 锁屏, 测试触屏输入, 熄屏后再亮屏复测. 解锁后系统键盘应收起. 首次测试时保留其他解锁方式. 若桌面已启用系统键盘, 或切换控制、停留正在运行, 助手会保留已有设置.
+首次测试请保留其他解锁方式. 助手只在用户登录后运行, 不接收按键或读取密码框, 无法控制 FileVault 预启动界面. 已在 macOS 27.3 验证锁屏输入, 其他版本的系统行为可能不同.
 
-## 查看状态与卸载
+## 卸载或更换旧版
 
-```sh
-launchctl print "gui/$(id -u)/io.pianopill.LockKeyboard"
-```
+解锁后再次双击 **PianoPill Lock Keyboard.app**, 点 **卸载**. 助手和它的登录项会被移除, 桌面版 PianoPill 和你在系统设置中选择的选项会保留.
 
-需要卸载时, 在已解锁的桌面进入解压目录运行以下命令. 这会移除助手和它的用户登录项. 你在系统设置中选择的淡化与首次登录选项会保留.
+如果已丢弃安装工具, 重新下载并解压即可. 工具能识别旧版安装. 要更新助手, 先点 **卸载**, 再双击打开并点 **安装**.
 
-```sh
-./manage.sh uninstall
-```
+## English
 
-## 开发与限制
+Double-click the ZIP in Finder. Open **PianoPill Lock Keyboard.app** in the extracted folder and click **Install**. The helper starts at login for the current user. Keep the app for removal.
 
-在 Apple Silicon 开发机的仓库根目录运行. 测试使用模拟服务, 不修改开发机的系统设置.
+The installer is ad hoc signed and has no Apple notarization. If macOS blocks it, verify the source and consult [Apple's guide](https://support.apple.com/guide/mac-help/mh40616/mac). Keep another way to unlock available for the first test. The helper does not run at the FileVault preboot screen.
 
-```sh
-mkdir -p .build/lock
-swiftc -parse-as-library LockScreen/LockScreenKeyboard.swift LockScreen/Tests.swift -o .build/lock/tests
-.build/lock/tests
-swiftc -swift-version 5 -strict-concurrency=complete -Osize -parse-as-library LockScreen/Agent.swift LockScreen/LockScreenKeyboard.swift -o .build/lock/PianoPillLockKeyboard
-codesign --force --sign - --timestamp=none --identifier io.pianopill.LockKeyboard .build/lock/PianoPillLockKeyboard
-cp LockScreen/manage.sh LockScreen/README.md .build/lock/
-```
+Turn off **Fade panel after inactivity** in Accessibility Keyboard options. Keep the desktop Accessibility Keyboard off when using PianoPill. For the first login after startup, separately enable **Accessibility Keyboard** in **System Settings > Lock Screen > Accessibility Options**.
 
-该助手使用 macOS 27.3 上验证过的会话标记和系统偏好键, 这些细节可能随系统版本变化. 它只在当前用户的 Aqua 会话启动, 不接收按键、读取密码框或向锁屏发送输入. 无法用助手验证 FileVault 预启动界面. 如助手异常退出后桌面仍有系统键盘, 可在 **系统设置 > 无障碍 > 键盘** 中关闭它.
+Press Control+Command+Q to test. The helper displays the macOS keyboard on the locked screen and restores your settings on sleep or unlock. To remove it, open the same app again and click **Uninstall**. To replace an earlier helper, uninstall it first, then reopen the app and click **Install**.
