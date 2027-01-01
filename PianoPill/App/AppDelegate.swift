@@ -42,9 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             loginItem.registerOnFirstLaunch()
         }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        let icon = NSImage(systemSymbolName: "rectangle.rightthird.inset.filled", accessibilityDescription: "PianoPill")
-        item.button?.image = icon
-        if icon == nil { item.button?.title = "PianoPill" }
+        item.button?.image = Self.menuBarIcon()
         item.button?.toolTip = "PianoPill"
         let menu = NSMenu()
         menu.delegate = self
@@ -71,6 +69,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if CommandLine.arguments.contains("--show-access") {
             showAccess(diagnostics.canPost && !diagnostics.axTrusted ? .focus : .keyboard)
         }
+    }
+
+    private static func menuBarIcon() -> NSImage {
+        let image = NSImage(size: NSSize(width: 20, height: 16), flipped: false) { _ in
+            NSColor.black.setFill()
+            for y in [2, 6, 10] {
+                for x in [0, 4, 8, 12] {
+                    if y == 2 && x == 8 { continue }
+                    let width = y == 2 && x == 4 ? 7 : 3
+                    let key = NSRect(x: x, y: y, width: width, height: 3)
+                    NSBezierPath(roundedRect: key, xRadius: 0.8, yRadius: 0.8).fill()
+                }
+            }
+            NSBezierPath(roundedRect: NSRect(x: 17, y: 2, width: 2, height: 11), xRadius: 1, yRadius: 1).fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "PianoPill"
+        return image
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
