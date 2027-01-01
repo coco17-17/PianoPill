@@ -200,15 +200,18 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             HStack {
-                Button(L10n.text("重新检查", "Check Again")) { diagnostics.checkPermissions() }
+                Button(L10n.text("打开系统设置", "Open System Settings")) {
+                    if !Permissions.openPrivacy() { onAccess(.keyboard) }
+                }
                 Button(L10n.text("定位当前应用", "Show in Finder")) {
                     NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
                 }
+                Button(L10n.text("重新检查", "Check Again")) { diagnostics.checkPermissions() }
             }
         }
         Section(L10n.text("常见问题", "Troubleshooting")) {
-            Text(L10n.text("没有弹窗时, 打开系统设置 > 隐私与安全性 > \(Permissions.controlPane), 点 + 添加正在运行的 PianoPill.",
-                           "No prompt? Go to System Settings > Privacy & Security > \(Permissions.controlPane) and use + to add this copy of PianoPill."))
+            Text(L10n.text("在系统设置 > 隐私与安全性 > \(Permissions.controlPane) 中, 点 + 添加当前的 PianoPill.app 并打开开关.",
+                           "Go to System Settings > Privacy & Security > \(Permissions.controlPane). Click + to add this copy of PianoPill.app and turn it on."))
             Text(L10n.text("听写菜单和键盘输入分别检查. 使用输入法语音快捷键只需发送按键. PianoPill 不录音, 不监听全局按键.",
                            "Dictation and key presses are checked separately. Voice shortcuts only need keyboard access. PianoPill does not record audio or monitor global keys."))
         }.font(.callout)

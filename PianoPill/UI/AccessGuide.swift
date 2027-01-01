@@ -8,7 +8,6 @@ struct AccessGuide: View {
     let onNext: (AccessKind) -> Void
     let onRestart: @MainActor () async -> Bool
     @State private var showManual = false
-    @State private var request = 0
     @State private var checked = false
     @State private var failedToOpen = false
     @State private var confirmRestart = false
@@ -66,27 +65,15 @@ struct AccessGuide: View {
             }
             if (!ready || showManual) && !diagnostics.needsTarget(kind) {
                 Divider()
-                step(1, L10n.text("向系统请求权限", "Ask macOS for access")) {
-                    Text(request == 0
-                         ? L10n.text("仅在你点按按钮后请求. 没有弹窗时请继续第 2 步.",
-                                     "Only requested when you click. If no dialog appears, continue to step 2.")
-                         : L10n.text("已发出请求. 如未出现系统提示, 可以手动添加.",
-                                     "Request sent. If there is no system prompt, add the app manually."))
-                    Button(request == 0 ? L10n.text("请求授权", "Request Access") : L10n.text("再次请求", "Request Again")) {
-                        checked = false
-                        request += 1
-                        Permissions.request(kind, for: diagnostics.target)
-                    }.buttonStyle(.borderedProminent).disabled(ready)
-                }
-                step(2, L10n.text("在隐私与安全性中找到 PianoPill", "Find PianoPill in Privacy & Security")) {
+                VStack(alignment: .leading, spacing: 10) {
                     Text(L10n.text("系统设置 > 隐私与安全性 > \(Permissions.controlPane)",
                                    "System Settings > Privacy & Security > \(Permissions.controlPane)"))
-                        .fontWeight(.medium)
+                        .fontWeight(.semibold)
                     Text(manualStep)
                     HStack {
                         Button(L10n.text("打开系统设置", "Open System Settings")) {
                             failedToOpen = !Permissions.openPrivacy()
-                        }
+                        }.buttonStyle(.borderedProminent)
                         Button(L10n.text("定位当前应用", "Show in Finder")) {
                             NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
                         }
@@ -97,12 +84,16 @@ struct AccessGuide: View {
                         Text(L10n.text("无法跳转, 请按上方路径手动打开.", "Follow the path above to open settings manually."))
                             .foregroundStyle(.orange)
                     }
+                    if checked && !ready {
+                        Text(L10n.text("尚未确认权限. 若开关已打开, 请重启 PianoPill. 仍未生效时, 移除旧副本并重新添加上方路径对应的应用.",
+                                       "Access not confirmed. If the switch is on, restart PianoPill. If needed, remove the old entry and add the copy shown above."))
+                            .foregroundStyle(.orange)
+                    } else if !ready {
+                        Text(L10n.text("返回这里时会自动检查权限.", "Access is checked automatically when you return."))
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                step(3, checked && !ready ? L10n.text("尚未确认权限", "Access not confirmed")
-                                         : L10n.text("返回后自动检查", "Access is checked on return")) {
-                    Text(L10n.text("若已打开开关但仍不生效, 请重启 PianoPill 后再试.",
-                                   "If the switch is on but access still fails, restart PianoPill and try again."))
-                }
+                .fixedSize(horizontal: false, vertical: true)
             }
             if restartFailed {
                 Text(L10n.text("无法确认重启成功, 当前应用仍在运行. 请在访达中核对副本后手动重开.",
@@ -112,7 +103,7 @@ struct AccessGuide: View {
             }
             Divider()
             HStack {
-                if !diagnostics.needsTarget(kind) {
+                if (checked || showManual) && !diagnostics.needsTarget(kind) {
                     Button(restarting ? L10n.text("正在重启...", "Restarting...")
                                       : L10n.text("重启 PianoPill...", "Restart PianoPill...")) {
                         confirmRestart = true
@@ -124,11 +115,11 @@ struct AccessGuide: View {
                 if ready, let next {
                     Button(L10n.text("检查", "Check ") + next.title) { onNext(next) }
                         .keyboardShortcut(.defaultAction)
-                } else if !diagnostics.needsTarget(kind) {
+                } else if (!ready || showManual) && !diagnostics.needsTarget(kind) {
                     Button(L10n.text("重新检查", "Check Again")) {
                         diagnostics.checkPermissions()
                         checked = true
-                    }.keyboardShortcut(.defaultAction)
+                    }
                 }
             }
         }
@@ -151,20 +142,11 @@ struct AccessGuide: View {
             Text(L10n.text("重启会清空本次运行的剪贴板历史. 系统剪贴板内容不会改变.",
                            "Restarting clears this session's clipboard history. The system clipboard stays unchanged."))
         }
-        .task(id: request) {
-            guard request > 0 else { return }
-            for _ in 0..<60 {
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                diagnostics.checkPermissions()
-                if ready { return }
-            }
-            checked = true
-        }
     }
 
     private var manualStep: String {
-        let addCurrent = L10n.text("若有旧副本, 先点 - 移除. 如果列表中没有当前副本, 点 + 添加下方应用.",
-                                   "Remove any old copy with -. If this copy is missing, add it with +.")
+        let addCurrent = L10n.text("点 + 添加下方的 PianoPill.app, 然后打开它旁边的开关. 如果已在列表中, 直接打开开关即可.",
+                                   "Click + to add the PianoPill.app shown below, then turn it on. If it’s already listed, just turn it on.")
         if Permissions.supportsAppSelection {
             if kind != .keyboard, let target = diagnostics.target {
                 return addCurrent + L10n.text(" 再点信息按钮选择 \(target.name).", " Click Info and select \(target.name).")
@@ -172,18 +154,6 @@ struct AccessGuide: View {
             return addCurrent + L10n.text(" 仅授权某个 App 后, 发送按键仍可能不可用.",
                                          " Access to one app may not allow key presses.")
         }
-        return addCurrent + L10n.text(" 打开 PianoPill 旁的开关.", " Turn on PianoPill.")
-    }
-
-    private func step<Content: View>(_ number: Int, _ title: String, @ViewBuilder content: () -> Content) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(String(number)).font(.headline).foregroundStyle(Color.accentColor)
-                .frame(width: 24, height: 24).background(Color.accentColor.opacity(0.12), in: Circle())
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.headline)
-                content().font(.callout)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
+        return addCurrent
     }
 }

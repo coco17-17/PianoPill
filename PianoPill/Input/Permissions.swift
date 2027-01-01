@@ -49,21 +49,10 @@ enum Permissions {
         return L10n.text("辅助功能", "Accessibility")
     }
 
-    static func menuAccess(for target: AccessTarget?, prompt: Bool = false) -> Bool {
-        var options: [String: Any] = [:]
-        if let targetKey {
-            guard let target else { return false }
-            options[targetKey] = target.id
-        }
-        if prompt { options[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String] = true }
-        return AXIsProcessTrustedWithOptions(options.isEmpty ? nil : options as CFDictionary)
-    }
-
-    static func request(_ kind: AccessKind, for target: AccessTarget?) {
-        switch kind {
-        case .keyboard: _ = CGRequestPostEventAccess()
-        case .dictation, .focus: _ = menuAccess(for: target, prompt: true)
-        }
+    static func menuAccess(for target: AccessTarget?) -> Bool {
+        guard let targetKey else { return AXIsProcessTrustedWithOptions(nil) }
+        guard let target else { return false }
+        return AXIsProcessTrustedWithOptions([targetKey: target.id] as CFDictionary)
     }
 
     static func openPrivacy() -> Bool {
