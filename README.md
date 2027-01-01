@@ -14,8 +14,13 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg">下载 DMG / Download DMG</a></strong> ·
+  <a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg.sha256">SHA-256</a> ·
+  <a href="https://github.com/coco17-17/PianoPill/releases/tag/v0.1.0">版本说明 / Release notes</a>
+</p>
+
+<p align="center">
   <a href="#简体中文">简体中文</a> · <a href="#english">English</a> ·
-  <a href="https://github.com/coco17-17/PianoPill/actions/workflows/ci.yml?query=branch%3Amain">下载构建 / Builds</a> ·
   <a href="docs/ReleaseNotes.md">安装 / Install</a> · <a href="#build">编译 / Build</a> ·
   <a href="docs/Verification.md">验证 / Verification</a>
 </p>
@@ -30,7 +35,7 @@ PianoPill 是为触屏操作设计的 macOS 原生屏幕键盘. 在文本框中�
 
 <img align="right" src="docs/images/installer.png" width="84" alt="PianoPill 安装镜像">
 
-1. 在 [macOS CI](https://github.com/coco17-17/PianoPill/actions/workflows/ci.yml?query=branch%3Amain) 选择成功的 `main` 构建, 从 **Artifacts** 下载并解压 **PianoPill-arm64**. 按[安装说明](docs/ReleaseNotes.md#sha-256)校验 DMG. 应用和镜像使用 ad hoc 签名, 未经 Apple 公证.
+1. 登录有仓库访问权限的 GitHub 账号, 下载 [PianoPill v0.1.0 安装包](https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg) 和 [SHA-256 校验文件](https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg.sha256). 将两份文件放在同一目录, 按[安装说明](docs/ReleaseNotes.md#sha-256)校验 DMG. 应用和镜像使用 ad hoc 签名, 未经 Apple 公证.
 2. 打开 DMG, 把 `PianoPill.app` 拖入 `Applications`. 弹出镜像, 从应用程序目录启动. 首次启动时在屏幕右侧中间找到侧边条.
 3. 在"文本编辑"中点入空白文稿, 轻点侧边条, 选择 **打开键盘**. 如需授权, 按[权限设置](#权限与登录)操作, 再回到文稿.
 4. 首次打开键盘时默认优先选择简体拼音. 输入 `nihao`, 在输入法候选中选择"你好". 点 **语音** 旁的 **中** 切换到英文, 输入 `piano`. 点 **EN** 切回中文.
@@ -92,7 +97,7 @@ PianoPill is a native macOS keyboard designed for touch. Focus a text field to b
 
 <img align="right" src="docs/images/installer.png" width="84" alt="PianoPill disk image">
 
-1. Open a successful `main` run in [macOS CI](https://github.com/coco17-17/PianoPill/actions/workflows/ci.yml?query=branch%3Amain). Download **PianoPill-arm64** from **Artifacts**, extract it, then [verify the DMG](docs/ReleaseNotes.md#sha-256). The app and image are ad hoc signed and have no Apple notarization.
+1. Sign in to GitHub with an account that has access to this repository. Download the [PianoPill v0.1.0 DMG](https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg.sha256) to the same folder, then [verify the DMG](docs/ReleaseNotes.md#sha-256). The app and image are ad hoc signed and have no Apple notarization.
 2. Open the DMG, drag `PianoPill.app` to `Applications`, eject the image and launch the installed copy. Look halfway down the right edge of the screen.
 3. Click in a blank TextEdit document, tap the handle and choose **Open Keyboard**. If prompted, [set up access](#access-and-login) and return to the document.
 4. The keyboard initially prefers Pinyin - Simplified. Type `nihao` and choose 你好 from the input method's candidates. Tap **中** beside **Voice** to switch to English and type `piano`. Tap **EN** to return to Chinese.
