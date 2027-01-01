@@ -142,8 +142,8 @@ struct SettingsView: View {
                 ForEach(VoiceMode.allCases, id: \.self) { mode in Text(mode.title).tag(mode) }
             }
             if preferences.voiceMode == .dictation {
-                Text(L10n.text("先在系统设置 > 键盘中启用听写. 点入文本框再点麦克风. 琥珀色表示等待确认, 绿色声波表示编辑菜单已切换到停止听写. 再点一次可停止.",
-                               "Enable Dictation in System Settings > Keyboard. Focus a text field and tap the mic. Amber means waiting. Green waves appear when Edit shows Stop Dictation. Tap again to stop."))
+                Text(L10n.text("先在系统设置 > 键盘中启用听写. 点入文本框后点语音. 琥珀色表示正在等待, 按钮变蓝并显示声波时就可以说话. 再点一次停止听写.",
+                               "Enable Dictation in System Settings > Keyboard. Focus a text field and tap Voice. Amber means waiting. Speak when the button turns blue and shows a waveform. Tap again to stop."))
                 if !diagnostics.axTrusted {
                     Button(L10n.text("听写授权向导", "Dictation Access Guide")) { onAccess(.dictation) }
                 }
