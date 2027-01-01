@@ -1,0 +1,72 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and package arm64
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Check toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+
+      - name: Run XCTest
+        run: |
+          xcodebuild test -project PianoPill.xcodeproj -scheme PianoPill \
+            -configuration Debug -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$PWD/.build/DerivedData" -parallel-testing-enabled NO \
+            CODE_SIGN_IDENTITY=- ARCHS=arm64
+
+      - name: Build, sign and verify app and disk image
+        run: |
+          ./scripts/package.sh
+          cp docs/ReleaseNotes.md dist/ReleaseNotes.md
+
+      - name: Upload disk image, checksum and notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PianoPill-arm64
+          path: |
+            dist/*.dmg
+            dist/*.dmg.sha256
+            dist/ReleaseNotes.md
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish tagged release
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: PianoPill-arm64
+
+      - name: Verify artifacts and create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="PianoPill-${GITHUB_REF_NAME#v}-arm64.dmg"
+          sha256sum --check --strict "$image.sha256"
+          gh release create "$GITHUB_REF_NAME" "$image" "$image.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "PianoPill $GITHUB_REF_NAME" --notes-file ReleaseNotes.md
