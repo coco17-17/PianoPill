@@ -6,6 +6,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private let diagnostics = Diagnostics()
     private let focus = FocusedInputObserver()
+    private let inputSink = SystemEventSink()
     private var suspended = false
     private lazy var preferences = Preferences()
     private lazy var sources = InputSources()
@@ -47,10 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         observeSession()
         diagnostics.captureTarget()
         let controller = OverlayController(preferences: preferences, diagnostics: diagnostics,
-                                           sources: sources, sink: SystemEventSink())
+                                           sources: sources, sink: inputSink)
         controller.onAccessRequired = { [weak self] kind in self?.showAccess(kind) }
         overlay = controller
-        focus.onChange = { [weak controller] editing in controller?.inputFocusChanged(editing) }
+        focus.onChange = { [weak self] in self?.applyFocus($0) }
         preferences.onAutoKeyboard = { [weak self] in self?.updateFocus(includeCurrent: false) }
         controller.show()
         updateFocus(includeCurrent: false)
@@ -239,10 +240,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
     }
 
+    private func applyFocus(_ focus: InputFocus) {
+        if case .spotlight(let target) = focus {
+            inputSink.spotlightTarget = target
+        } else {
+            inputSink.spotlightTarget = nil
+        }
+        overlay?.inputFocusChanged(focus)
+    }
+
     private func updateFocus(includeCurrent: Bool = true) {
         guard !suspended, preferences.autoKeyboard, overlay?.shown == true, accessWindow == nil else {
             focus.stop()
-            overlay?.inputFocusChanged(false)
+            applyFocus(.inactive)
             return
         }
         focus.start(includeCurrent: includeCurrent)

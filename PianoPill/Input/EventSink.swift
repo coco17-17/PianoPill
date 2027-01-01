@@ -22,7 +22,14 @@ protocol EventSink: AnyObject {
 
 @MainActor
 final class SystemEventSink: EventSink {
+    var spotlightTarget: EventTarget?
+
     var frontmost: EventTarget? {
+        if let spotlightTarget {
+            guard let app = NSRunningApplication(processIdentifier: spotlightTarget.pid), !app.isTerminated,
+                  app.bundleIdentifier == "com.apple.Spotlight", app.launchDate == spotlightTarget.launchDate else { return nil }
+            return spotlightTarget
+        }
         guard let app = NSWorkspace.shared.frontmostApplication,
               !app.isTerminated, app.processIdentifier > 0,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
@@ -30,7 +37,10 @@ final class SystemEventSink: EventSink {
     }
 
     var canPost: Bool { Permissions.canPost }
-    var axTrusted: Bool { Permissions.menuAccess(for: .frontmost) }
+    var axTrusted: Bool {
+        let target = spotlightTarget == nil ? AccessTarget.frontmost : AccessTarget(id: "com.apple.Spotlight", name: "Spotlight")
+        return Permissions.menuAccess(for: target)
+    }
     var hardwareFlags: CGEventFlags {
         CGEventSource.flagsState(.hidSystemState).subtracting(.maskNonCoalesced)
     }

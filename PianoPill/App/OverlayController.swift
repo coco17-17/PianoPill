@@ -177,8 +177,18 @@ final class OverlayController {
         presentBall(in: screen)
     }
 
-    func inputFocusChanged(_ editing: Bool) {
-        guard editing else {
+    func inputFocusChanged(_ focus: InputFocus) {
+        let level: NSWindow.Level
+        if case .spotlight = focus { level = .statusBar } else { level = .floating }
+        if level != keyboard.level {
+            keyboard.level = level
+            edgePanel.level = level
+            shortcutPanel.level = level
+            historyPanel?.level = level
+            hintPanel.level = level
+        }
+        guard focus != .inactive else {
+            if keyboardVisible { keyboard.cancel() }
             if openedAutomatically { closeKeyboard() }
             return
         }
@@ -283,6 +293,7 @@ final class OverlayController {
         let view = ClipboardHost(rootView: content)
         view.setFrameSize(ClipboardHistoryView.size)
         let panel = PillPanel(content: view)
+        panel.level = keyboard.level
         let frame = screen.shortcuts(size: view.bounds.size, nextTo: pillPanel.frame,
                                      avoiding: keyboard.panels.values.map(\.frame))
         panel.setFrame(frame, display: true)

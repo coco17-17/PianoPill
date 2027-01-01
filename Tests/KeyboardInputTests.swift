@@ -578,19 +578,42 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertEqual(sink.events.map(\.type), sequence.flatMap { _ in [CGEventType.keyDown, .keyUp] })
     }
 
+    func testSpotlightRaisesOnlyWhileFocusedAndKeepsTheManualKeyboardOpen() throws {
+        let sink = RecordingSink()
+        let (controller, prefs, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        let search = InputFocus.spotlight(EventTarget(pid: 215, launchDate: nil))
+        controller.inputFocusChanged(search)
+        XCTAssertEqual(controller.keyboard.panels[.whole]?.level, .statusBar)
+        XCTAssertEqual(controller.edgePanel.level, .statusBar)
+        XCTAssertFalse(controller.edgePanel.canBecomeKey)
+        prefs.split = true
+        XCTAssertEqual(controller.keyboard.panels[.left]?.level, .statusBar)
+        controller.inputFocusChanged(.inactive)
+        XCTAssertTrue(controller.keyboard.panels.isEmpty)
+        XCTAssertEqual(controller.edgePanel.level, .floating)
+        controller.showKeyboard()
+        controller.inputFocusChanged(search)
+        controller.inputFocusChanged(.editor)
+        XCTAssertEqual(controller.keyboard.panels[.right]?.level, .floating)
+        controller.inputFocusChanged(.inactive)
+        XCTAssertEqual(controller.keyboard.panels.count, 2)
+        XCTAssertTrue(sink.events.isEmpty)
+    }
+
     func testAutomaticKeyboardRespectsFreestandingManualKeyboardAndResizing() throws {
         let sink = RecordingSink()
         let (controller, settings, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
         XCTAssertTrue(settings.autoKeyboard)
-        controller.inputFocusChanged(true)
+        controller.inputFocusChanged(.editor)
         XCTAssertEqual(Set(controller.keyboard.panels.keys), [.whole])
         settings.split = true
-        controller.inputFocusChanged(false)
+        controller.inputFocusChanged(.inactive)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         controller.showKeyboard()
-        controller.inputFocusChanged(true)
-        controller.inputFocusChanged(false)
+        controller.inputFocusChanged(.editor)
+        controller.inputFocusChanged(.inactive)
         XCTAssertEqual(Set(controller.keyboard.panels.keys), [.left, .right])
         controller.closeKeyboard()
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
@@ -602,27 +625,27 @@ final class KeyboardInputTests: XCTestCase {
         let (controller, settings, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
         settings.autoKeyboard = false
-        controller.inputFocusChanged(true)
+        controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         settings.autoKeyboard = true
         sink.axTrusted = false
-        controller.inputFocusChanged(true)
+        controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         sink.axTrusted = true
         try tapBall(controller)
-        controller.inputFocusChanged(true)
+        controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.shortcutPanel.isVisible)
         try choose(.clipboard, in: controller)
-        controller.inputFocusChanged(true)
+        controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.historyPanel?.isVisible == true)
         controller.cancel()
         let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
         ball.pressBegan(at: controller.pillPanel.frame.center, time: 0)
-        controller.inputFocusChanged(true)
+        controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         ball.pressCancelled()
         controller.hide()
-        controller.inputFocusChanged(true)
+        controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         XCTAssertFalse(controller.pillPanel.isVisible)
         XCTAssertTrue(sink.events.isEmpty)
@@ -638,14 +661,14 @@ final class KeyboardInputTests: XCTestCase {
         settings.split = true
         controller.relayout()
         let initialFrame = controller.edgePanel.frame
-        controller.inputFocusChanged(true)
+        controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.edgePanel.isVisible)
         XCTAssertFalse(controller.pillPanel.isVisible)
         let panel = try XCTUnwrap(controller.keyboard.panels[.left])
         XCTAssertFalse(controller.edgePanel.frame.intersects(panel.frame))
         controller.closeKeyboard()
         XCTAssertEqual(controller.edgePanel.frame, initialFrame)
-        controller.inputFocusChanged(false)
+        controller.inputFocusChanged(.inactive)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         XCTAssertTrue(sink.events.isEmpty)
     }

@@ -11,6 +11,11 @@ final class KeyboardPanels {
     private let input: KeyboardInput
     private let sources: InputSources
     private(set) var panels: [KeyboardPart: PillPanel] = [:]
+    var level: NSWindow.Level = .floating {
+        didSet {
+            if level != oldValue { for panel in panels.values { panel.level = level } }
+        }
+    }
     private weak var active: KeyboardView?
     private var drag: Drag?
     private var safeArea = CGRect.zero
@@ -29,6 +34,7 @@ final class KeyboardPanels {
         for (part, frame) in KeyboardLayout.frames(in: visibleFrame, split: split) {
             let view = KeyboardView(part: part, frame: CGRect(origin: .zero, size: frame.size))
             let panel = PillPanel(content: view)
+            panel.level = level
             panel.setFrame(frame, display: false)
             panels[part] = panel
             view.onDown = { [weak self, weak view] key, point, time in

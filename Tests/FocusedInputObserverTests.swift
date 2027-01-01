@@ -6,19 +6,16 @@ import XCTest
 private final class SimulatedFocus: InputFocusSource {
     let events: AsyncStream<Void>
     let signal: AsyncStream<Void>.Continuation
-    var read: () -> Bool? = { true }
+    var read: () -> InputFocus? = { .editor }
     var removed: (() -> Void)?
 
     init() {
-        (events, signal) = AsyncStream.makeStream()
+        (events, signal) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
-    func install() async -> Bool {
-        signal.yield()
-        return true
-    }
+    func install() async {}
 
-    func readChange() async -> Bool? { read() }
+    func readChange() async -> InputFocus? { read() }
 
     func remove() async {
         signal.finish()
@@ -48,17 +45,17 @@ final class FocusedInputObserverTests: XCTestCase {
         var history = InputFocusHistory<Int>(includeCurrent: false)
         XCTAssertNil(history.receive(1))
         XCTAssertNil(history.receive(1))
-        XCTAssertEqual(history.receive(2), true)
+        XCTAssertEqual(history.receive(2), .editor)
         XCTAssertNil(history.receive(2))
-        XCTAssertEqual(history.receive(nil), false)
+        XCTAssertEqual(history.receive(nil), .inactive)
         XCTAssertNil(history.receive(nil))
-        XCTAssertEqual(history.receive(2), true)
+        XCTAssertEqual(history.receive(2), .editor)
 
         var empty = InputFocusHistory<Int>(includeCurrent: false)
         XCTAssertNil(empty.receive(nil))
-        XCTAssertEqual(empty.receive(1), true)
+        XCTAssertEqual(empty.receive(1), .editor)
         var activated = InputFocusHistory<Int>(includeCurrent: true)
-        XCTAssertEqual(activated.receive(1), true)
+        XCTAssertEqual(activated.receive(1), .editor)
         XCTAssertNil(activated.receive(1))
     }
 
@@ -77,12 +74,70 @@ final class FocusedInputObserverTests: XCTestCase {
             XCTAssertNil(editable(role, writable: nil))
         }
         XCTAssertEqual(editable(kAXTextFieldRole, subrole: kAXSearchFieldSubrole), true)
+        XCTAssertEqual(editable(kAXButtonRole, subrole: kAXSearchFieldSubrole), false)
         for subrole in [kAXSecureTextFieldSubrole, "AXPasswordField"] {
             XCTAssertEqual(editable(kAXTextFieldRole, subrole: subrole), false)
         }
         for role in [kAXButtonRole, kAXStaticTextRole, kAXWindowRole] {
             XCTAssertEqual(editable(role), false)
         }
+    }
+
+    func testOnlyTheObservedAppAndIndependentlyAuthorizedSpotlightAreEligible() {
+        let front = EventTarget(pid: 100, launchDate: nil)
+        let spotlight = EventTarget(pid: 200, launchDate: Date(timeIntervalSince1970: 15))
+        var requests = [AccessTarget]()
+        func resolve(_ target: EventTarget, _ identifier: String?, allowed: Bool = true) -> InputFocus {
+            InputFocus.destination(target, observing: front.pid, bundleID: identifier) {
+                requests.append($0)
+                return allowed
+            }
+        }
+        XCTAssertEqual(resolve(front, "com.apple.finder"), .editor)
+        XCTAssertEqual(resolve(spotlight, "com.apple.Spotlight.helper"), .inactive)
+        XCTAssertEqual(resolve(spotlight, nil), .inactive)
+        XCTAssertEqual(resolve(EventTarget(pid: getpid(), launchDate: nil), "com.apple.Spotlight"), .inactive)
+        XCTAssertTrue(requests.isEmpty)
+        XCTAssertEqual(resolve(spotlight, "com.apple.Spotlight", allowed: false), .inactive)
+        XCTAssertEqual(resolve(spotlight, "com.apple.Spotlight"), .spotlight(spotlight))
+        XCTAssertEqual(requests.map(\.id), ["com.apple.Spotlight", "com.apple.Spotlight"])
+    }
+
+    func testSpotlightAndOrdinaryEditorsHaveSeparateFocusHistories() {
+        var history = InputFocusHistory<Int>(includeCurrent: false)
+        let spotlight = InputFocus.spotlight(EventTarget(pid: 200, launchDate: nil))
+        XCTAssertNil(history.receive(1))
+        XCTAssertEqual(history.receive(1, as: spotlight), spotlight)
+        XCTAssertNil(history.receive(1, as: spotlight))
+        XCTAssertEqual(history.receive(nil), .inactive)
+        XCTAssertEqual(history.receive(1), .editor)
+    }
+
+    func testPollingHandlesTransientFailureAndSearchButtonBecomingEditableWithoutANotification() async {
+        let source = SimulatedFocus()
+        var reads = 0
+        var history = InputFocusHistory<Int>(includeCurrent: false)
+        source.read = {
+            reads += 1
+            switch reads {
+            case 1: return nil
+            case 2: return history.receive(nil)
+            default: return history.receive(1)
+            }
+        }
+        let stopped = expectation(description: "未收到通知时通过复查发现搜索框")
+        source.removed = { stopped.fulfill() }
+        let observer = FocusedInputObserver(sink: RecordingSink()) { _, _ in source }
+        var changes = [InputFocus]()
+        observer.onChange = { [weak observer] focus in
+            changes.append(focus)
+            observer?.stop()
+        }
+        observer.start(includeCurrent: false)
+        await fulfillment(of: [stopped], timeout: 2)
+        observer.stop()
+        XCTAssertEqual(changes, [.editor])
+        XCTAssertEqual(reads, 3)
     }
 
     func testNoSubscriptionForMissingSelfOrUnauthorizedTarget() {
@@ -117,9 +172,9 @@ final class FocusedInputObserverTests: XCTestCase {
         old.read = { [weak observer] in
             sink.launchDate = Date(timeIntervalSince1970: 200)
             observer?.start()
-            return true
+            return .editor
         }
-        var changes = [Bool]()
+        var changes = [InputFocus]()
         observer.onChange = { changes.append($0); changed.fulfill() }
         observer.start(includeCurrent: false)
         observer.start()
@@ -128,20 +183,47 @@ final class FocusedInputObserverTests: XCTestCase {
         next.signal.yield()
         await fulfillment(of: [stopped], timeout: 1)
         XCTAssertEqual(flags, [false, true])
-        XCTAssertEqual(changes, [true])
+        XCTAssertEqual(changes, [.editor])
     }
 
     func testPermissionRevocationDuringReadDiscardsResultAndEndsSubscription() async {
         let sink = RecordingSink()
         let source = SimulatedFocus()
         let stopped = expectation(description: "权限变化后停止观察")
-        source.read = { sink.axTrusted = false; return true }
+        source.read = {
+            sink.axTrusted = false
+            return .editor
+        }
         source.removed = { stopped.fulfill() }
         let observer = FocusedInputObserver(sink: sink) { _, _ in source }
         observer.onChange = { _ in XCTFail("Unexpected focus event") }
         observer.start()
         await fulfillment(of: [stopped], timeout: 1)
         observer.stop()
+    }
+
+    func testLosingPermissionWhileSpotlightIsFocusedClearsTheTargetWithoutANotification() async {
+        let sink = RecordingSink()
+        let source = SimulatedFocus()
+        let spotlight = InputFocus.spotlight(EventTarget(pid: 200, launchDate: nil))
+        var reads = 0
+        source.read = {
+            reads += 1
+            return spotlight
+        }
+        let cleared = expectation(description: "失去授权后清理搜索目标")
+        let observer = FocusedInputObserver(sink: sink) { _, _ in source }
+        var changes = [InputFocus]()
+        observer.onChange = { focus in
+            changes.append(focus)
+            if focus == spotlight { sink.axTrusted = false }
+            if focus == .inactive { cleared.fulfill() }
+        }
+        observer.start()
+        await fulfillment(of: [cleared], timeout: 1)
+        observer.stop()
+        XCTAssertEqual(changes, [spotlight, .inactive])
+        XCTAssertEqual(reads, 1)
     }
 
     func testFocusTransitionsIgnoreDuplicatesAndQueuedNotificationAfterStop() async {
@@ -156,14 +238,14 @@ final class FocusedInputObserverTests: XCTestCase {
         }
         source.removed = { stopped.fulfill() }
         let observer = FocusedInputObserver(sink: RecordingSink()) { _, _ in source }
-        var changes = [Bool]()
+        var changes = [InputFocus]()
         observer.onChange = { [weak observer] active in
             changes.append(active)
             if changes.count == 4 { observer?.stop() }
         }
         observer.start()
         await fulfillment(of: [stopped], timeout: 1)
-        XCTAssertEqual(changes, [true, true, false, true])
+        XCTAssertEqual(changes, [.editor, .editor, .inactive, .editor])
         XCTAssertEqual(fields.count, 1)
     }
 }
