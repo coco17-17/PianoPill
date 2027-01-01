@@ -213,6 +213,40 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertTrue(sink.dictationTargets.isEmpty)
     }
 
+    func testAccessGuidesOnlyFollowBlockedActionsAndNeverReplayKeys() throws {
+        let sink = RecordingSink()
+        sink.canPost = false
+        sink.axTrusted = false
+        let (controller, _, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        var requested = [AccessKind]()
+        controller.onAccessRequired = { requested.append($0) }
+        try tapBall(controller)
+        try choose(.keyboard, in: controller)
+        XCTAssertTrue(requested.isEmpty)
+        let panel = try XCTUnwrap(controller.keyboard.panels[.whole])
+        let view = try XCTUnwrap(panel.contentView as? KeyboardView)
+        func tap(_ key: KeyboardKey) throws {
+            let layout = KeyboardLayout(part: .whole, bounds: view.bounds)
+            let rect = try XCTUnwrap(layout.cells.first { $0.key == key }?.rect)
+            let point = panel.convertPoint(toScreen: rect.center)
+            view.pressBegan(at: point, time: 2)
+            view.pressEnded(at: point, time: 2.1)
+            view.pressEnded(at: point, time: 2.2)
+        }
+        try tap(.key(CGKeyCode(kVK_ANSI_A)))
+        try tap(.voice)
+        try tapBall(controller)
+        try choose(.copy, in: controller)
+        XCTAssertEqual(requested, [.keyboard, .dictation, .keyboard])
+        sink.canPost = true
+        sink.axTrusted = true
+        XCTAssertTrue(sink.events.isEmpty)
+        XCTAssertTrue(sink.dictationTargets.isEmpty)
+        try tap(.key(CGKeyCode(kVK_ANSI_B)))
+        XCTAssertEqual(sink.codes, [kVK_ANSI_B, kVK_ANSI_B])
+    }
+
     func testBallLongPressDragSavesPositionAndCancellationRollsBack() throws {
         let sink = RecordingSink()
         let (controller, prefs, _) = try makeOverlay(sink: sink)

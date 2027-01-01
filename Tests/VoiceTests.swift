@@ -222,6 +222,17 @@ final class VoiceTests: XCTestCase {
         XCTAssertTrue(sink.failures.first?.contains(L10n.text("快捷键", "shortcut")) == true)
     }
 
+    func testDeniedMenuOpensOnlyDictationGuideEvenAfterSuccessfulPreflight() async {
+        let sink = RecordingSink()
+        sink.dictationResult = .accessDenied
+        let rejected = expectation(description: "Menu access denied")
+        let dispatcher = sink.makeDispatcher { _ in rejected.fulfill() }
+        XCTAssertTrue(dispatcher.startDictation(in: dispatcher.begin()))
+        await fulfillment(of: [rejected], timeout: 1)
+        XCTAssertEqual(sink.missingAccess, [.dictation])
+        XCTAssertTrue(sink.events.isEmpty)
+    }
+
     func testNoAXRequestsNoMenuAndNoFallbackKey() {
         let sink = RecordingSink()
         sink.axTrusted = false

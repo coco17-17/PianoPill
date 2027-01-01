@@ -35,7 +35,7 @@ enum VoiceModifiers {
     }
 }
 
-enum DictationResult { case pressed, unavailable, unconfirmed, invalidated }
+enum DictationResult { case pressed, unavailable, unconfirmed, invalidated, accessDenied }
 
 struct DictationMenu {
     private let deadline = ContinuousClock.now.advanced(by: .seconds(1))
@@ -55,13 +55,23 @@ struct DictationMenu {
     }
 
     func start(pid: pid_t, authorize: @MainActor @Sendable () -> Bool) async -> DictationResult {
+        do {
+            return try await perform(pid: pid, authorize: authorize)
+        } catch {
+            return .accessDenied
+        }
+    }
+
+    private enum MenuError: Error { case denied }
+
+    private func perform(pid: pid_t, authorize: @MainActor @Sendable () -> Bool) async throws -> DictationResult {
         let app = AXUIElementCreateApplication(pid)
-        guard let bar = read(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID(),
-              let edit = children(bar as! AXUIElement).first(where: {
-                  Self.isEdit(title($0)) && role($0) == kAXMenuBarItemRole
-              }), let menu = children(edit).first(where: { role($0) == kAXMenuRole }) else { return .unavailable }
-        let choices = children(menu).filter {
-            Self.isDictation(title($0)) && role($0) == kAXMenuItemRole &&
+        guard let bar = try read(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID(),
+              let edit = try children(bar as! AXUIElement).first(where: {
+                  try Self.isEdit(title($0)) && role($0) == kAXMenuBarItemRole
+              }), let menu = try children(edit).first(where: { try role($0) == kAXMenuRole }) else { return .unavailable }
+        let choices = try children(menu).filter {
+            try Self.isDictation(title($0)) && role($0) == kAXMenuItemRole &&
                 read($0, kAXEnabledAttribute) as? Bool == true && read($0, kAXHiddenAttribute) as? Bool != true
         }
         guard choices.count == 1, let item = choices.first else { return .unavailable }
@@ -70,28 +80,32 @@ struct DictationMenu {
         // AX 超时也可能已生效. 不补发快捷键, 避免重复切换听写状态.
         switch AXUIElementPerformAction(item, kAXPressAction as CFString) {
         case .success: return .pressed
+        case .apiDisabled: return .accessDenied
         case .cannotComplete: return .unconfirmed
         default: return .unavailable
         }
     }
 
-    private func title(_ element: AXUIElement) -> String {
-        read(element, kAXTitleAttribute) as? String ?? ""
+    private func title(_ element: AXUIElement) throws -> String {
+        try read(element, kAXTitleAttribute) as? String ?? ""
     }
 
-    private func role(_ element: AXUIElement) -> String? {
-        read(element, kAXRoleAttribute) as? String
+    private func role(_ element: AXUIElement) throws -> String? {
+        try read(element, kAXRoleAttribute) as? String
     }
 
-    private func children(_ element: AXUIElement) -> [AXUIElement] {
-        read(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+    private func children(_ element: AXUIElement) throws -> [AXUIElement] {
+        try read(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
     }
 
-    private func read(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
-        guard !Task.isCancelled, ContinuousClock.now < deadline,
-              AXUIElementSetMessagingTimeout(element, 0.15) == .success else { return nil }
+    private func read(_ element: AXUIElement, _ attribute: String) throws -> CFTypeRef? {
+        guard !Task.isCancelled, ContinuousClock.now < deadline else { return nil }
+        let timeout = AXUIElementSetMessagingTimeout(element, 0.15)
+        if timeout == .apiDisabled { throw MenuError.denied }
+        guard timeout == .success else { return nil }
         var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
-        return value
+        let result = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+        if result == .apiDisabled { throw MenuError.denied }
+        return result == .success ? value : nil
     }
 }

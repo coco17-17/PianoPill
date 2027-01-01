@@ -23,6 +23,7 @@
 		8BE32B6CB72500A4669D15D5 /* PillPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 818C1D0DCAF5A7601224A19E /* PillPanel.swift */; };
 		96A46D32044F98CB6A10672A /* KeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A055FE31133AF579863C440D /* KeyboardView.swift */; };
 		99DB82E87F5AE6FE7F5608E4 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEAF1CF1DEE27A6104DCBAAF /* SettingsView.swift */; };
+		A55CAC4CFCB64C078A27F7D9 /* AccessGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18453990E0644B40B9EADAC8 /* AccessGuide.swift */; };
 		9F1145C50D948B823B86F5D8 /* PressSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822F2F02829B3BBEB6DB7BCB /* PressSurface.swift */; };
 		A53013D89E9BFB3DFC6695DB /* KeyboardInputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E95E58078BB91B8A9F2F470 /* KeyboardInputTests.swift */; };
 		356E0A8002DD4119AC7DF2CD /* ShortcutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 048C623429EB4FDC97034C52 /* ShortcutView.swift */; };
@@ -73,6 +74,7 @@
 		B80501D2688C272AF63319D5 /* ActionDispatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionDispatcher.swift; sourceTree = "<group>"; };
 		B8C3BCFAEEF3EE1E2B5D7671 /* LocalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationTests.swift; sourceTree = "<group>"; };
 		BEAF1CF1DEE27A6104DCBAAF /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		18453990E0644B40B9EADAC8 /* AccessGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessGuide.swift; sourceTree = "<group>"; };
 		C53148F24788C56ED8A65CAA /* VoiceShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceShortcut.swift; sourceTree = "<group>"; };
 		048C623429EB4FDC97034C52 /* ShortcutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutView.swift; sourceTree = "<group>"; };
 		DB35438DADAE202DF4938440 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -114,6 +116,7 @@
 				818C1D0DCAF5A7601224A19E /* PillPanel.swift */,
 				822F2F02829B3BBEB6DB7BCB /* PressSurface.swift */,
 				BEAF1CF1DEE27A6104DCBAAF /* SettingsView.swift */,
+				18453990E0644B40B9EADAC8 /* AccessGuide.swift */,
 				048C623429EB4FDC97034C52 /* ShortcutView.swift */,
 			);
 			path = UI;
@@ -306,6 +309,7 @@
 				9F1145C50D948B823B86F5D8 /* PressSurface.swift in Sources */,
 				B5F98DD48B8F8DEF77BEDBF8 /* ScreenGeometry.swift in Sources */,
 				99DB82E87F5AE6FE7F5608E4 /* SettingsView.swift in Sources */,
+				A55CAC4CFCB64C078A27F7D9 /* AccessGuide.swift in Sources */,
 				5723C6F47228DA31D9367E5E /* VoiceBinding.swift in Sources */,
 				897ECB2A8DE9EE87177273C2 /* VoiceShortcut.swift in Sources */,
 				356E0A8002DD4119AC7DF2CD /* ShortcutView.swift in Sources */,

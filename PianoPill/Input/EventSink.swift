@@ -29,7 +29,7 @@ final class SystemEventSink: EventSink {
     }
 
     var canPost: Bool { Permissions.canPost }
-    var axTrusted: Bool { Permissions.axTrusted }
+    var axTrusted: Bool { Permissions.menuAccess(for: .frontmost) }
     var hardwareFlags: CGEventFlags {
         CGEventSource.flagsState(.hidSystemState).subtracting(.maskNonCoalesced)
     }

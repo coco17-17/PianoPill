@@ -7,6 +7,7 @@ struct SettingsView: View {
     @ObservedObject var sources: InputSources
     var onReset: () -> Void
     var onLanguage: () -> Void
+    var onAccess: (AccessKind) -> Void
     @State private var language = L10n.language
     @State private var tab = 0
 
@@ -24,7 +25,7 @@ struct SettingsView: View {
                     Label(L10n.text("允许键盘输入", "Keyboard access granted"), systemImage: "checkmark.circle")
                         .foregroundStyle(.secondary)
                 } else {
-                    Button(L10n.text("开启键盘权限", "Enable Keyboard Access")) { tab = 3 }
+                    Button(L10n.text("键盘授权向导", "Keyboard Access Guide")) { onAccess(.keyboard) }
                         .buttonStyle(.borderedProminent)
                 }
             }
@@ -52,7 +53,6 @@ struct SettingsView: View {
         Binding(get: { language }, set: { value in
             L10n.language = value
             language = value
-            diagnostics.instruction = nil
             onLanguage()
         })
     }
@@ -120,7 +120,7 @@ struct SettingsView: View {
                 Text(L10n.text("点入目标文本框, 再点麦克风. PianoPill 会使用前台应用的编辑菜单来操作系统听写. 请先在系统设置 > 键盘中启用听写.",
                                "Focus a text field, then tap the mic. PianoPill uses Dictation in the active app's Edit menu. Turn on Dictation in System Settings > Keyboard first."))
                 if !diagnostics.axTrusted {
-                    Button(L10n.text("检查辅助功能权限", "Check Accessibility Access")) { tab = 3 }
+                    Button(L10n.text("听写授权向导", "Dictation Access Guide")) { onAccess(.dictation) }
                 }
             } else {
                 Picker(L10n.text("按键", "Key"), selection: voiceKey) {
@@ -166,57 +166,40 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var access: some View {
-        Section {
-            LabeledContent(L10n.text("发送键盘事件", "Post keyboard events")) {
-                state(diagnostics.canPost)
-                if !diagnostics.canPost {
-                    Button(L10n.text("请求授权", "Request Access")) {
-                        Permissions.requestPostAccess()
-                        diagnostics.checkPermissions()
-                    }
-                }
-            }
-            LabeledContent(L10n.text("操作听写菜单 (AX)", "Use the Dictation menu (AX)")) {
-                state(diagnostics.axTrusted)
-                if !diagnostics.axTrusted {
-                    Button(L10n.text("请求授权", "Request Access")) {
-                        Permissions.requestMenuAccess()
-                        diagnostics.checkPermissions()
-                    }
-                }
+        Section(L10n.text("输入权限", "Input access")) {
+            accessRow(.keyboard)
+            accessRow(.dictation)
+            if Permissions.supportsAppSelection, let app = diagnostics.target {
+                Text(L10n.text("正在检查 \(app.name) 的菜单权限. 切换 App 后请重新打开设置.",
+                               "Checking menu access for \(app.name). Reopen settings after switching apps."))
+                    .foregroundStyle(.secondary)
             }
             HStack {
-                Button(L10n.text("打开系统设置", "Open System Settings"), action: openPrivacy)
+                Button(L10n.text("重新检查", "Check Again")) { diagnostics.checkPermissions() }
                 Button(L10n.text("定位当前应用", "Show in Finder")) {
                     NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
                 }
-                Button(L10n.text("重新检查", "Check Again")) { diagnostics.checkPermissions() }
             }
         }
-        Section {
-            Text(diagnostics.instruction ?? L10n.text(
-                "在系统设置 > 隐私与安全性 > \(Permissions.controlPane)中检查 PianoPill. 若名称不同, 搜索辅助功能或设备控制. 确认授权的是当前应用, 然后点重新检查. 更新后可能需要重新授权.",
-                "Check PianoPill under System Settings > Privacy & Security > \(Permissions.controlPane). If the name differs, search for Accessibility or Device Control. Verify the current copy, then click Check Again. Updates may require new permission."
-            ))
-            Text(L10n.text("仅在操作悬浮球或键盘时向前台应用发送按键. 不记录输入内容, 不读取剪贴板, 不监听全局键盘.",
-                           "Only your interactions send keys to the active app. PianoPill does not log typing, read the clipboard or monitor the global keyboard."))
+        Section(L10n.text("常见问题", "Troubleshooting")) {
+            Text(L10n.text("没有弹窗时, 打开系统设置 > 隐私与安全性 > \(Permissions.controlPane), 点 + 添加正在运行的 PianoPill.",
+                           "No prompt? Go to System Settings > Privacy & Security > \(Permissions.controlPane) and use + to add this copy of PianoPill."))
+            Text(L10n.text("听写菜单和键盘输入分别检查. 使用输入法语音快捷键只需发送按键. PianoPill 不录音, 不监听全局按键.",
+                           "Dictation and key presses are checked separately. Voice shortcuts only need keyboard access. PianoPill does not record audio or monitor global keys."))
         }.font(.callout)
     }
 
-    private func state(_ granted: Bool) -> some View {
-        Label(granted ? L10n.text("已授权", "Granted") : L10n.text("未授权", "Not granted"),
-              systemImage: granted ? "checkmark.circle.fill" : "lock.circle")
-            .foregroundStyle(granted ? Color.green : Color.secondary)
-    }
-
-    private func openPrivacy() {
-        let path = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        guard let url = URL(string: path), NSWorkspace.shared.open(url) else {
-            diagnostics.instruction = L10n.text(
-                "请手动打开隐私与安全性 > \(Permissions.controlPane), 确认 PianoPill 的权限后重新检查.",
-                "Open Privacy & Security > \(Permissions.controlPane) manually, review PianoPill access and check again."
-            )
-            return
+    private func accessRow(_ kind: AccessKind) -> some View {
+        let ready = diagnostics.granted(kind)
+        let missing = diagnostics.needsTarget(kind)
+        return LabeledContent(kind.title) {
+            if ready {
+                Label(L10n.text("已授权", "Granted"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            } else {
+                Text(missing ? L10n.text("需选择目标 App", "Focus an app") : L10n.text("未授权", "Not granted"))
+                    .foregroundStyle(.secondary)
+                Button(L10n.text("授权向导", "Setup Guide")) { onAccess(kind) }
+            }
         }
     }
 }

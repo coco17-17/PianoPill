@@ -3,13 +3,14 @@ import SwiftUI
 
 @main
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private let diagnostics = Diagnostics()
     private lazy var preferences = Preferences()
     private lazy var sources = InputSources()
     private var overlay: OverlayController?
     private var statusItem: NSStatusItem?
     private var settings: NSWindow?
+    private var accessWindow: NSWindow?
 
     static func main() {
         guard getuid() != 0 else { return }
@@ -34,9 +35,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
 
         observeSession()
-        diagnostics.checkPermissions()
+        diagnostics.captureTarget()
         let controller = OverlayController(preferences: preferences, diagnostics: diagnostics,
                                            sources: sources, sink: SystemEventSink())
+        controller.onAccessRequired = { [weak self] kind in self?.showAccess(kind) }
         overlay = controller
         controller.show()
         if CommandLine.arguments.contains("--input-status") {
@@ -46,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let report = "ball=\(controller.pillPanel.isVisible) shortcuts=\(controller.shortcutPanel.isVisible) panels=\(layout) zh=\(chinese) en=\(english) events=\(diagnostics.canPost) ax=\(diagnostics.axTrusted)\n"
             FileHandle.standardOutput.write(Data(report.utf8))
         }
+        if CommandLine.arguments.contains("--show-access") { showAccess(.keyboard) }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -62,6 +65,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             "keyboard", #selector(toggleKeyboard))
         add(L10n.text("复位位置", "Reset Position"), "scope", #selector(reset))
         menu.addItem(.separator())
+        if !Permissions.canPost {
+            add(L10n.text("键盘授权向导...", "Keyboard Access Guide..."), "lock.shield", #selector(keyboardAccess))
+        }
         add(L10n.text("设置与权限...", "Settings & Access..."), "gearshape", #selector(showSettings), key: ",")
         menu.addItem(.separator())
         add(L10n.text("退出 PianoPill", "Quit PianoPill"), "power", #selector(quit), key: "q")
@@ -79,14 +85,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc private func quit() { NSApp.terminate(nil) }
 
-    @objc private func showSettings() {
+    @objc private func keyboardAccess() {
+        diagnostics.captureTarget()
+        showAccess(.keyboard)
+    }
+
+    private func showAccess(_ kind: AccessKind) {
         overlay?.cancel()
         overlay?.closeKeyboard()
         diagnostics.checkPermissions()
+        accessWindow?.close()
+        let view = AccessGuide(diagnostics: diagnostics, kind: kind) { [weak self] in
+            self?.accessWindow?.close()
+        }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.styleMask = [.titled, .closable]
+        window.title = L10n.text("PianoPill 权限向导", "PianoPill Access Guide")
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.center()
+        accessWindow = window
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if let window = notification.object as? NSWindow, window === accessWindow {
+            accessWindow = nil
+        }
+    }
+
+    @objc private func showSettings() {
+        overlay?.cancel()
+        overlay?.closeKeyboard()
+        diagnostics.captureTarget()
         if settings == nil {
             let view = SettingsView(preferences: preferences, diagnostics: diagnostics, sources: sources,
                                     onReset: { [weak self] in self?.reset() },
-                                    onLanguage: { [weak self] in self?.languageChanged() })
+                                    onLanguage: { [weak self] in self?.languageChanged() },
+                                    onAccess: { [weak self] kind in self?.showAccess(kind) })
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.title = L10n.text("PianoPill 设置", "PianoPill Settings")
@@ -99,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func languageChanged() {
+        accessWindow?.close()
         settings?.title = L10n.text("PianoPill 设置", "PianoPill Settings")
         overlay?.cancel()
         overlay?.refreshLanguage()

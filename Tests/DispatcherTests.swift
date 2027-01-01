@@ -19,6 +19,7 @@ final class RecordingSink: EventSink {
     private(set) var dictationTargets: [pid_t] = []
     private(set) var events: [CGEvent] = []
     private(set) var failures: [String] = []
+    private(set) var missingAccess: [AccessKind] = []
 
     var frontmost: EventTarget? {
         pid.map { EventTarget(pid: $0, launchDate: launchDate) }
@@ -29,9 +30,10 @@ final class RecordingSink: EventSink {
     }
 
     func makeDispatcher(onFailure: @escaping (String) -> Void = { _ in }) -> ActionDispatcher {
-        ActionDispatcher(sink: self) { message in
-            self.failures.append(message)
-            onFailure(message)
+        ActionDispatcher(sink: self) { failure in
+            if case .access(let kind) = failure { self.missingAccess.append(kind) }
+            self.failures.append(failure.message)
+            onFailure(failure.message)
         }
     }
 
@@ -93,18 +95,18 @@ final class DispatcherTests: XCTestCase {
         let sink = RecordingSink()
         let dispatcher = sink.makeDispatcher()
         let session = dispatcher.begin()
-        dispatcher.perform(.backspace, in: session, repeating: true)
-        dispatcher.perform(.backspace, in: session, repeating: true)
+        dispatcher.sendKey(keyCode: CGKeyCode(kVK_Delete), in: session, repeating: true)
+        dispatcher.sendKey(keyCode: CGKeyCode(kVK_Delete), in: session, repeating: true)
         dispatcher.perform(.paste, in: session)
         XCTAssertTrue(dispatcher.targets(100))
         sink.pid = 101
-        dispatcher.perform(.backspace, in: session, repeating: true)
+        dispatcher.sendKey(keyCode: CGKeyCode(kVK_Delete), in: session, repeating: true)
         sink.pid = 100
-        dispatcher.perform(.backspace, in: session, repeating: true)
+        dispatcher.sendKey(keyCode: CGKeyCode(kVK_Delete), in: session, repeating: true)
         XCTAssertFalse(dispatcher.isCurrent(session))
         let next = dispatcher.begin()
         dispatcher.end(next)
-        dispatcher.perform(.backspace, in: next, repeating: true)
+        dispatcher.sendKey(keyCode: CGKeyCode(kVK_Delete), in: next, repeating: true)
         XCTAssertEqual(sink.events.map(\.type), [.keyDown, .keyUp, .keyDown, .keyUp])
         XCTAssertEqual(sink.failures.count, 1)
     }
@@ -200,7 +202,7 @@ final class DispatcherTests: XCTestCase {
         let sink = RecordingSink()
         sink.hardwareKeys = [CGKeyCode(kVK_Delete)]
         let dispatcher = sink.makeDispatcher()
-        dispatcher.perform(.backspace, in: dispatcher.begin())
+        dispatcher.sendKey(keyCode: CGKeyCode(kVK_Delete), in: dispatcher.begin())
         XCTAssertTrue(sink.events.isEmpty)
         XCTAssertEqual(sink.failures.count, 1)
     }

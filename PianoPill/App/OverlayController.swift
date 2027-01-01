@@ -36,12 +36,17 @@ final class OverlayController {
     private var fadeTask: Task<Void, Never>?
     private var hintTask: Task<Void, Never>?
     private(set) var shown = false
+    var onAccessRequired: ((AccessKind) -> Void)?
 
-    private lazy var dispatcher: ActionDispatcher = ActionDispatcher(sink: sink) { [weak self] message in
+    private lazy var dispatcher: ActionDispatcher = ActionDispatcher(sink: sink) { [weak self] failure in
         guard let self else { return }
-        diagnostics.checkPermissions()
         if input.speaking { input.cancel() }
-        showHint(message)
+        if case .access(let kind) = failure, let onAccessRequired {
+            diagnostics.captureTarget()
+            onAccessRequired(kind)
+        } else {
+            showHint(failure.message)
+        }
     }
     private lazy var input: KeyboardInput = KeyboardInput(dispatcher: dispatcher, preferences: preferences)
     private(set) lazy var keyboard = KeyboardPanels(input: input, sources: sources)

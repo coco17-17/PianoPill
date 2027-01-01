@@ -3,13 +3,31 @@ import Carbon.HIToolbox
 
 @MainActor
 final class ActionDispatcher {
+    enum Failure {
+        case hint(String)
+        case access(AccessKind)
+
+        var message: String {
+            switch self {
+            case .hint(let text): text
+            case .access(.keyboard):
+                L10n.text("请在设置与权限中授权发送按键.", "Open Settings & Access to allow keyboard input.")
+            case .access(.focus):
+                L10n.text("请检查自动显示键盘的权限.", "Check access for automatic keyboard display.")
+            case .access(.dictation):
+                L10n.text("请检查听写菜单授权, 或改用语音快捷键.",
+                          "Check Dictation menu access or choose a voice shortcut.")
+            }
+        }
+    }
+
     struct Session: Equatable {
         let id = UUID()
         fileprivate let target: EventTarget?
     }
 
     private let sink: EventSink
-    private let onFailure: (String) -> Void
+    private let onFailure: (Failure) -> Void
     private lazy var source: CGEventSource? = {
         let source = CGEventSource(stateID: .privateState)
         source?.localEventsSuppressionInterval = 0
@@ -21,7 +39,7 @@ final class ActionDispatcher {
     private var pendingDictation: Session?
     private var voiceTask: Task<Void, Never>?
 
-    init(sink: EventSink, onFailure: @escaping (String) -> Void) {
+    init(sink: EventSink, onFailure: @escaping (Failure) -> Void) {
         self.sink = sink
         self.onFailure = onFailure
     }
@@ -59,9 +77,9 @@ final class ActionDispatcher {
         releaseKeys()
     }
 
-    func perform(_ action: PillAction, in session: Session, repeating: Bool = false) {
+    func perform(_ action: PillAction, in session: Session) {
         guard let shortcut = action.shortcut else { return }
-        sendKey(keyCode: CGKeyCode(shortcut.code), flags: shortcut.flags, in: session, repeating: repeating)
+        sendKey(keyCode: CGKeyCode(shortcut.code), flags: shortcut.flags, in: session)
     }
 
     @discardableResult
@@ -95,9 +113,9 @@ final class ActionDispatcher {
             guard !Task.isCancelled, let self, active == session else { return }
             switch limit {
             case .timeout:
-                fail(L10n.text("语音按键已按住 60 秒, 已自动松开.", "Voice shortcut released after 60 seconds."))
+                fail(.hint(L10n.text("语音按键已按住 60 秒, 已自动松开.", "Voice shortcut released after 60 seconds.")))
             case .permissionRevoked:
-                fail(Self.eventAccessHint)
+                fail(.access(.keyboard))
             case .cancelled:
                 break
             }
@@ -109,7 +127,7 @@ final class ActionDispatcher {
     func startDictation(in session: Session) -> Bool {
         guard active == session, releases.isEmpty, !hasRepeated else { return false }
         guard let target = session.target, target == sink.frontmost else { return fail(Self.targetHint) }
-        guard sink.axTrusted else { return fail(Self.accessibilityHint) }
+        guard sink.axTrusted else { return fail(.access(.dictation)) }
         active = nil
         pendingDictation = session
         voiceTask = Task { [weak self, sink] in
@@ -124,13 +142,15 @@ final class ActionDispatcher {
             case .pressed:
                 break
             case .invalidated:
-                onFailure(sink.axTrusted ? Self.targetHint : Self.accessibilityHint)
+                fail(sink.frontmost != target || sink.axTrusted ? Self.targetHint : .access(.dictation))
+            case .accessDenied:
+                fail(sink.frontmost == target ? .access(.dictation) : Self.targetHint)
             case .unavailable:
-                onFailure(L10n.text("请点入文本框, 检查系统听写或改用已设置的快捷键.",
-                                    "Focus a text field. Check Dictation settings or use your configured shortcut."))
+                fail(.hint(L10n.text("请点入文本框, 检查系统听写或改用已设置的快捷键.",
+                                    "Focus a text field. Check Dictation settings or use your configured shortcut.")))
             case .unconfirmed:
-                onFailure(L10n.text("听写请求未确认, 请先检查当前应用的听写状态.",
-                                    "No confirmation. Check the Dictation status in the active app."))
+                fail(.hint(L10n.text("听写请求未确认, 请先检查当前应用的听写状态.",
+                                    "No confirmation. Check the Dictation status in the active app.")))
             }
         }
         return true
@@ -141,7 +161,7 @@ final class ActionDispatcher {
     }
 
     private func press(_ keyCode: CGKeyCode, flags: CGEventFlags, in session: Session, pressModifiers: Bool = false) -> Bool {
-        guard sink.canPost else { return fail(Self.eventAccessHint) }
+        guard sink.canPost else { return fail(.access(.keyboard)) }
         guard let target = session.target, target == sink.frontmost else { return fail(Self.targetHint) }
         guard let source else { return fail(Self.creationHint) }
         let physical = physicalFlags
@@ -165,7 +185,7 @@ final class ActionDispatcher {
             }
             down.flags = synthetic.union(physical)
             guard sink.frontmost == target else { return fail(Self.targetHint) }
-            guard sink.canPost else { return fail(Self.eventAccessHint) }
+            guard sink.canPost else { return fail(.access(.keyboard)) }
             releases.append(up)
             sink.post(down)
         }
@@ -182,33 +202,23 @@ final class ActionDispatcher {
         }
     }
 
-    private static var eventAccessHint: String {
-        L10n.text("请从 PianoPill 菜单打开设置与权限, 授权发送事件后重试.",
-                  "Open Settings & Access in the PianoPill menu and allow event posting.")
+    private static var targetHint: Failure {
+        .hint(L10n.text("前台目标无效或已切换, 请回到目标应用后重试.",
+                  "The active app changed or closed. Return to the app and try again."))
     }
 
-    private static var accessibilityHint: String {
-        L10n.text("请在设置与权限中检查听写菜单授权, 或改用语音快捷键.",
-                  "Check Dictation menu access in Settings & Access, or choose a voice shortcut.")
+    private static var creationHint: Failure {
+        .hint(L10n.text("无法创建按键事件, 请重试.", "Couldn't create a key event. Try again."))
     }
 
-    private static var targetHint: String {
-        L10n.text("前台目标无效或已切换, 请回到目标应用后重试.",
-                  "The active app changed or closed. Return to the app and try again.")
-    }
-
-    private static var creationHint: String {
-        L10n.text("无法创建按键事件, 请重试.", "Couldn't create a key event. Try again.")
-    }
-
-    private static var physicalHint: String {
-        L10n.text("请先松开实体键盘上对应的按键.", "Release the matching physical key first.")
+    private static var physicalHint: Failure {
+        .hint(L10n.text("请先松开实体键盘上对应的按键.", "Release the matching physical key first."))
     }
 
     @discardableResult
-    private func fail(_ message: String) -> Bool {
+    private func fail(_ failure: Failure) -> Bool {
         cancelAll()
-        onFailure(message)
+        onFailure(failure)
         return false
     }
 }
