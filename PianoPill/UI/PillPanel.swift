@@ -79,23 +79,34 @@ final class BallView: PressSurface {
     var onMove: ((CGPoint, TimeInterval) -> Void)?
     var onUp: ((CGPoint, TimeInterval) -> Void)?
     var onCancel: (() -> Void)?
-    var onWake: (() -> Void)?
     var onTap: (() -> Void)?
-    var menuOpen = false { didSet { needsDisplay = true } }
-    var dragging = false { didSet { needsDisplay = true } }
-    var pressed = false { didSet { needsDisplay = true } }
-    private var hover: NSTrackingArea?
+    var menuOpen = false { didSet { if oldValue != menuOpen { needsDisplay = true } } }
+    var dragging = false { didSet { if oldValue != dragging { animatePress() } } }
+    var pressed = false { didSet { if oldValue != pressed { animatePress() } } }
+    private var pressure: CGFloat = 0
+    private var animation: Task<Void, Never>?
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let hover { removeTrackingArea(hover) }
-        let area = NSTrackingArea(rect: .zero, options: [.activeAlways, .mouseEnteredAndExited, .inVisibleRect],
-                                  owner: self, userInfo: nil)
-        hover = area
-        addTrackingArea(area)
+    deinit { animation?.cancel() }
+
+    private func animatePress() {
+        animation?.cancel()
+        let target: CGFloat = dragging ? 0.28 : pressed ? 1 : 0
+        needsDisplay = true
+        guard window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              pressure != target else { pressure = target; return }
+        let from = pressure
+        let duration = pressed && !dragging ? 0.085 : 0.15
+        let start = ProcessInfo.processInfo.systemUptime
+        animation = Task { [weak self] in
+            while !Task.isCancelled, let self {
+                let t = min(1, (ProcessInfo.processInfo.systemUptime - start) / duration)
+                pressure = target + (from - target) * (1 - t) * (1 - t) * (1 - t)
+                needsDisplay = true
+                if t >= 1 { return }
+                do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+            }
+        }
     }
-
-    override func mouseEntered(with event: NSEvent) { onWake?() }
 
     override func accessibilityPerformPress() -> Bool {
         guard let onTap else { return false }
@@ -131,7 +142,7 @@ final class BallView: PressSurface {
 
     override func draw(_ dirtyRect: NSRect) {
         let center = bounds.center
-        let r = min(bounds.width, bounds.height) / 2 - 1
+        let r = (min(bounds.width, bounds.height) / 2 - 1) * (1 - 0.065 * pressure)
         let frame = Ink.dot(center, radius: r)
         let sea = NSColor(srgbRed: 0.06, green: 0.65, blue: 0.65, alpha: 1)
         let night = NSColor(srgbRed: 0.04, green: 0.075, blue: 0.12, alpha: 1)
@@ -151,16 +162,15 @@ final class BallView: PressSurface {
         inner.lineWidth = 0.7
         inner.stroke()
 
-        let radius = r * (dragging ? 0.70 : pressed ? 0.48 : 0.61)
+        let radius = r * 0.61
         let sphere = Ink.dot(center, radius: radius)
         NSGradient(colors: [.white, pearl, Ink.mint, sea, sky])?
             .draw(in: sphere, relativeCenterPosition: CGPoint(x: -0.30, y: 0.40))
         pearl.withAlphaComponent(0.80).setStroke()
         sphere.lineWidth = 0.8
         sphere.stroke()
-        if dragging || menuOpen {
-            Ink.icon(dragging ? "arrow.up.and.down.and.arrow.left.and.right" : "xmark",
-                     at: center, size: r * 0.54, color: night)
+        if menuOpen {
+            Ink.icon("xmark", at: center, size: r * 0.54, color: night)
         }
     }
 }

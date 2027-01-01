@@ -13,10 +13,10 @@ final class OverlayController {
         let center: CGPoint
         let session: ActionDispatcher.Session
 
-        func intent(at point: CGPoint, time: TimeInterval) -> Intent {
+        func intent(at point: CGPoint, time: TimeInterval, dragging: Bool) -> Intent {
             guard time >= startTime else { return .cancel }
-            if time >= startTime + Self.holdDuration { return .drag }
-            return hypot(point.x - start.x, point.y - start.y) < 8 ? .tap : .cancel
+            if dragging || time >= startTime + Self.holdDuration { return .drag }
+            return hypot(point.x - start.x, point.y - start.y) >= 8 ? .drag : .tap
         }
     }
 
@@ -45,7 +45,6 @@ final class OverlayController {
     private(set) lazy var shortcutPanel = PillPanel(content: shortcuts)
     private lazy var hintPanel = PillPanel(content: hint, preview: true)
     private var press: Press?
-    private var fadeTask: Task<Void, Never>?
     private var hintTask: Task<Void, Never>?
     private(set) var shown = false
     var onAccessRequired: ((AccessKind) -> Void)?
@@ -74,7 +73,6 @@ final class OverlayController {
         ball.onMove = { [weak self] point, time in self?.move(to: point, time: time) }
         ball.onUp = { [weak self] point, time in self?.end(at: point, time: time) }
         ball.onCancel = { [weak self] in self?.cancel() }
-        ball.onWake = { [weak self] in self?.wake() }
         ball.onTap = { [weak self] in self?.toggleShortcuts() }
         shortcuts.onSelect = { [weak self] action in self?.choose(action) }
         shortcuts.onCancel = { [weak self] in self?.dismissShortcuts() }
@@ -103,7 +101,7 @@ final class OverlayController {
     }
 
     func refreshLanguage() {
-        ball.toolTip = L10n.text("轻点显示快捷键, 长按后拖动悬浮球.", "Tap for shortcuts. Hold and drag to move.")
+        ball.toolTip = L10n.text("轻点显示快捷键, 拖动可移动悬浮球.", "Tap for shortcuts. Drag to move.")
         ball.setAccessibilityElement(true)
         ball.setAccessibilityRole(.button)
         ball.setAccessibilityLabel(L10n.text("悬浮球快捷键", "Floating shortcuts"))
@@ -124,7 +122,6 @@ final class OverlayController {
         shown = false
         cancel()
         closeKeyboard()
-        fadeTask?.cancel()
         pillPanel.orderOut(nil)
         edgePanel.orderOut(nil)
     }
@@ -152,7 +149,6 @@ final class OverlayController {
         preferences.center = frame.center
         presentBall(in: screen)
         if expanded { showKeyboard() }
-        wake()
     }
 
     private func presentBall(in screen: DisplayArea) {
@@ -179,7 +175,6 @@ final class OverlayController {
         preferences.center = frame.center
         pillPanel.setFrame(frame, display: true)
         presentBall(in: screen)
-        wake()
     }
 
     func inputFocusChanged(_ editing: Bool) {
@@ -206,7 +201,6 @@ final class OverlayController {
             if let error = sources.select(.chinese) { showHint(error) }
         }
         keyboard.show(in: screen.visible, split: preferences.split)
-        wake()
     }
 
     func closeKeyboard() {
@@ -220,7 +214,6 @@ final class OverlayController {
                 edgePanel.setFrame(screen.edgeHandle(on: edge, y: center.y), display: true)
             }
         }
-        wake()
     }
 
     private func avoidKeyboard() {
@@ -246,31 +239,15 @@ final class OverlayController {
         keyboard.cancel()
         hintTask?.cancel()
         hintPanel.orderOut(nil)
-        wake()
     }
 
     func targetExited(_ pid: pid_t) {
         if dispatcher.targets(pid) { cancel() }
     }
 
-    private func wake() {
-        fadeTask?.cancel()
-        pillPanel.alphaValue = 1
-        guard shown, preferences.dockedEdge == nil, press == nil, !menuOpen, !keyboardVisible else { return }
-        fadeTask = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(10)) } catch { return }
-            guard let self, shown, press == nil, !menuOpen, !keyboardVisible else { return }
-            await NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.28
-                self.pillPanel.animator().alphaValue = 0.76
-            }
-        }
-    }
-
     private func toggleShortcuts() {
         if menuOpen {
             dismissShortcuts()
-            wake()
             return
         }
         guard shown, preferences.dockedEdge == nil,
@@ -283,7 +260,6 @@ final class OverlayController {
         shortcutPanel.setFrame(frame, display: true)
         shortcutPanel.orderFrontRegardless()
         ball.menuOpen = true
-        wake()
     }
 
     private func dismissShortcuts() {
@@ -303,7 +279,6 @@ final class OverlayController {
         guard let screen = DisplayArea.screens.nearest(to: pillPanel.frame.center) else { return }
         let content = ClipboardHistoryView(history: history) { [weak self] in
             self?.dismissShortcuts()
-            self?.wake()
         }
         let view = ClipboardHost(rootView: content)
         view.setFrameSize(ClipboardHistoryView.size)
@@ -325,7 +300,6 @@ final class OverlayController {
             dispatcher.perform(action, in: session)
             dismissShortcuts()
         }
-        wake()
     }
 
     private func begin(at point: CGPoint, time: TimeInterval) {
@@ -335,23 +309,25 @@ final class OverlayController {
         hintPanel.orderOut(nil)
         let session = dispatcher.begin()
         press = Press(wasOpen: wasOpen, start: point, startTime: time, center: pillPanel.frame.center, session: session)
+        if keyboardVisible { pillPanel.orderFrontRegardless() }
         holdTask = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(Press.holdDuration)) } catch { return }
             guard let self, press?.session == session else { return }
             ball.dragging = true
         }
-        wake()
     }
 
     private func move(to point: CGPoint, time: TimeInterval) {
         guard let current = press else { return }
-        switch current.intent(at: point, time: time) {
+        switch current.intent(at: point, time: time, dragging: ball.dragging) {
         case .tap: return
         case .cancel:
             finishPress()
-            wake()
         case .drag:
-            if !ball.dragging { ball.dragging = true }
+            if !ball.dragging {
+                holdTask?.cancel()
+                ball.dragging = true
+            }
             moveBall(current, to: point)
         }
     }
@@ -362,22 +338,24 @@ final class OverlayController {
         guard let screen = DisplayArea.screens.nearest(to: point) else { return }
         let frame = screen.floatingRect(size: preferences.size.size, center: center)
         pillPanel.setFrameOrigin(frame.origin)
-        if keyboardVisible { avoidKeyboard() }
     }
 
     private func end(at point: CGPoint, time: TimeInterval) {
         guard let current = press else { return }
+        let intent = current.intent(at: point, time: time, dragging: ball.dragging)
         finishPress()
-        defer { wake() }
-        switch current.intent(at: point, time: time) {
+        switch intent {
         case .drag:
             moveBall(current, to: point)
+            guard pillPanel.frame.center != current.center else { return }
             preferences.center = pillPanel.frame.center
             if preferences.edgeHiding,
                let screen = DisplayArea.screens.nearest(to: pillPanel.frame.center),
                let edge = screen.dockingEdge(for: pillPanel.frame) {
                 preferences.dockedEdge = edge
                 presentBall(in: screen)
+            } else if keyboardVisible {
+                avoidKeyboard()
             }
         case .tap:
             if !current.wasOpen, ball.contains(ball.convert(pillPanel.convertPoint(fromScreen: point), from: nil)) {

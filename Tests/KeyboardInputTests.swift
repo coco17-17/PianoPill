@@ -390,7 +390,7 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertNil(area.dockingEdge(for: area.pill(size: PillSize.medium.size, at: nil)))
     }
 
-    func testQuickSwipeCannotOpenShortcutsOrStartALateDrag() throws {
+    func testDirectDragFollowsBeforeTheHoldDelayAndNeverOpensTheMenu() throws {
         let sink = RecordingSink()
         let (controller, settings, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
@@ -400,22 +400,46 @@ final class KeyboardInputTests: XCTestCase {
         let far = CGPoint(x: origin.x - 100, y: origin.y + 80)
         for point in [threshold, far] {
             ball.pressBegan(at: origin, time: 0)
-            ball.pressMoved(at: point, time: 0.499)
-            ball.pressMoved(at: origin, time: 0.499)
-            ball.pressEnded(at: origin, time: 0.499)
+            ball.pressMoved(at: point, time: 0.08)
+            XCTAssertTrue(ball.dragging)
+            XCTAssertEqual(controller.pillPanel.frame.center, point)
+            ball.pressMoved(at: origin, time: 0.12)
+            ball.pressEnded(at: origin, time: 0.15)
             XCTAssertFalse(controller.shortcutPanel.isVisible)
-            ball.pressBegan(at: origin, time: 1)
-            ball.pressMoved(at: point, time: 1.2)
-            ball.pressMoved(at: far, time: 1.6)
-            ball.pressEnded(at: far, time: 1.7)
-            XCTAssertFalse(ball.dragging)
-            XCTAssertEqual(controller.pillPanel.frame.center, origin)
             XCTAssertEqual(settings.center, origin)
         }
-        ball.pressBegan(at: origin, time: 2)
-        ball.pressEnded(at: far, time: 2.2)
+        ball.pressBegan(at: origin, time: 1)
+        ball.pressMoved(at: threshold, time: 1.1)
+        ball.pressMoved(at: far, time: 1.6)
+        ball.pressEnded(at: far, time: 1.7)
+        XCTAssertFalse(ball.dragging)
+        XCTAssertEqual(controller.pillPanel.frame.center, far)
+        XCTAssertEqual(settings.center, far)
+        ball.pressBegan(at: far, time: 2)
+        ball.pressEnded(at: origin, time: 2.2)
+        XCTAssertEqual(settings.center, origin)
         XCTAssertFalse(controller.shortcutPanel.isVisible)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
+        XCTAssertTrue(sink.events.isEmpty)
+    }
+
+    func testBallAvoidsTheKeyboardOnlyAfterTheFingerLifts() throws {
+        let sink = RecordingSink()
+        let (controller, settings, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        controller.showKeyboard()
+        let frame = try XCTUnwrap(controller.keyboard.panels[.whole]?.frame)
+        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
+        let origin = controller.pillPanel.frame.center
+        ball.pressBegan(at: origin, time: 0)
+        ball.pressMoved(at: frame.center, time: 0.1)
+        XCTAssertEqual(controller.pillPanel.frame.midX, frame.midX, accuracy: 1)
+        XCTAssertEqual(controller.pillPanel.frame.midY, frame.midY, accuracy: 1)
+        ball.pressEnded(at: frame.center, time: 0.15)
+        XCTAssertFalse(controller.pillPanel.frame.intersects(frame))
+        controller.closeKeyboard()
+        XCTAssertEqual(controller.pillPanel.frame.center, settings.center)
+        XCTAssertEqual(controller.pillPanel.frame.midY, frame.midY, accuracy: 1)
         XCTAssertTrue(sink.events.isEmpty)
     }
 
