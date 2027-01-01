@@ -5,11 +5,19 @@ struct AccessGuide: View {
     @ObservedObject var diagnostics: Diagnostics
     let kind: AccessKind
     let onClose: () -> Void
+    let onNext: (AccessKind) -> Void
+    @State private var showManual = false
     @State private var request = 0
     @State private var checked = false
     @State private var failedToOpen = false
 
     private var ready: Bool { diagnostics.granted(kind) }
+
+    private var next: AccessKind? {
+        if kind != .keyboard && !diagnostics.canPost { return .keyboard }
+        if kind == .keyboard && !diagnostics.axTrusted && !diagnostics.needsTarget(.focus) { return .focus }
+        return nil
+    }
 
     private var explanation: String {
         if ready {
@@ -46,7 +54,13 @@ struct AccessGuide: View {
                     Text(explanation).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if !ready && !diagnostics.needsTarget(kind) {
+            if ready {
+                Button(showManual ? L10n.text("收起手动步骤", "Hide Manual Steps")
+                                  : L10n.text("仍不可用? 查看手动步骤", "Still not working? Show manual steps")) {
+                    showManual.toggle()
+                }
+            }
+            if (!ready || showManual) && !diagnostics.needsTarget(kind) {
                 Divider()
                 step(1, L10n.text("向系统请求权限", "Ask macOS for access")) {
                     Text(request == 0
@@ -58,7 +72,7 @@ struct AccessGuide: View {
                         checked = false
                         request += 1
                         Permissions.request(kind, for: diagnostics.target)
-                    }.buttonStyle(.borderedProminent)
+                    }.buttonStyle(.borderedProminent).disabled(ready)
                 }
                 step(2, L10n.text("在隐私与安全性中找到 PianoPill", "Find PianoPill in Privacy & Security")) {
                     Text(L10n.text("系统设置 > 隐私与安全性 > \(Permissions.controlPane)",
@@ -97,7 +111,10 @@ struct AccessGuide: View {
                 Spacer()
                 Button(ready ? L10n.text("完成", "Done") : L10n.text("稍后", "Later"), action: onClose)
                     .keyboardShortcut(.cancelAction)
-                if !ready && !diagnostics.needsTarget(kind) {
+                if ready, let next {
+                    Button(L10n.text("检查", "Check ") + next.title) { onNext(next) }
+                        .keyboardShortcut(.defaultAction)
+                } else if !diagnostics.needsTarget(kind) {
                     Button(L10n.text("重新检查", "Check Again")) {
                         diagnostics.checkPermissions()
                         checked = true

@@ -26,6 +26,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         #if DEBUG
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
         #endif
+        if CommandLine.arguments.contains("--access-status") {
+            diagnostics.captureTarget()
+            let status = "events=\(diagnostics.canPost) ax=\(diagnostics.axTrusted) perApp=\(Permissions.supportsAppSelection)\n"
+            FileHandle.standardOutput.write(Data(status.utf8))
+            NSApp.terminate(nil)
+            return
+        }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let icon = NSImage(systemSymbolName: "circle.circle.fill", accessibilityDescription: "PianoPill")
         item.button?.image = icon
@@ -53,7 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             let report = "ball=\(controller.pillPanel.isVisible) shortcuts=\(controller.shortcutPanel.isVisible) panels=\(layout) zh=\(chinese) en=\(english) events=\(diagnostics.canPost) ax=\(diagnostics.axTrusted)\n"
             FileHandle.standardOutput.write(Data(report.utf8))
         }
-        if CommandLine.arguments.contains("--show-access") { showAccess(.keyboard) }
+        if CommandLine.arguments.contains("--show-access") {
+            showAccess(diagnostics.canPost && !diagnostics.axTrusted ? .focus : .keyboard)
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -117,9 +126,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         overlay?.closeKeyboard()
         diagnostics.checkPermissions()
         accessWindow?.close()
-        let view = AccessGuide(diagnostics: diagnostics, kind: kind) { [weak self] in
-            self?.accessWindow?.close()
-        }
+        let view = AccessGuide(diagnostics: diagnostics, kind: kind,
+                               onClose: { [weak self] in self?.accessWindow?.close() },
+                               onNext: { [weak self] next in self?.showAccess(next) })
         let window = NSWindow(contentViewController: NSHostingController(rootView: view))
         window.styleMask = [.titled, .closable]
         window.title = L10n.text("PianoPill 权限向导", "PianoPill Access Guide")
@@ -127,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         window.delegate = self
         window.center()
         accessWindow = window
+        updateFocus()
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
     }
