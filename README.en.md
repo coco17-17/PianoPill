@@ -9,13 +9,15 @@
 </p>
 
 <p align="center">
-  <strong>0.1.0</strong> · macOS 14+ · arm64 · Swift · <a href="LICENSE">MIT</a>
+  <strong>0.1.1</strong> · macOS 14+ · arm64 · Swift · <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg">Download DMG</a></strong> ·
-  <a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg.sha256">SHA-256</a> ·
-  <a href="https://github.com/coco17-17/PianoPill/releases/tag/v0.1.0">Release notes</a>
+  <strong><a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg">Download DMG</a></strong> ·
+  <a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg.sha256">SHA-256</a> ·
+  <strong><a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-arm64.zip">Lock screen helper ZIP</a></strong> ·
+  <a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-arm64.zip.sha256">SHA-256</a> ·
+  <a href="https://github.com/coco17-17/PianoPill/releases/tag/v0.1.1">Release notes</a>
 </p>
 
 <p align="center">
@@ -32,7 +34,7 @@ PianoPill is a native macOS keyboard designed for touch. Focus a text field to b
 
 <img align="right" src="docs/images/installer.png" width="84" alt="PianoPill disk image">
 
-1. Download the [PianoPill v0.1.0 DMG](https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg.sha256) to the same folder, then [verify the DMG](docs/ReleaseNotes.md#sha-256). The app and image are ad hoc signed and have no Apple notarization.
+1. Download the [PianoPill v0.1.1 DMG](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg) and its [SHA-256 checksum](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg.sha256) to the same folder, then [verify the DMG](docs/ReleaseNotes.md#sha-256). The app and image are ad hoc signed and have no Apple notarization.
 2. Open the DMG, drag `PianoPill.app` to `Applications`, eject the image and launch the installed copy. Look halfway down the right edge of the screen.
 3. Click in a blank TextEdit document, tap the handle and choose **Open Keyboard**. If prompted, [set up access](#access-and-login) and return to the document.
 4. The keyboard initially prefers Pinyin - Simplified. Type `nihao` and choose 你好 from the input method's candidates. Tap **中** beside **Voice** to switch to English and type `piano`. Tap **EN** to return to Chinese.
@@ -84,7 +86,7 @@ Under **General**, change the handle size, set the interface language or disable
 
 On first launch from the system or user Applications folder, PianoPill tries to register **Open at login**. Turn it off or check for pending approval in **General**. macOS handles passwords before login. Click **Open Lock Screen Settings** and enable [Accessibility Keyboard](https://support.apple.com/guide/mac-help/mchlaa57f797/mac) under **Accessibility Options**.
 
-The optional [lock screen helper](LockScreen/README.md) opens the macOS Accessibility Keyboard when you lock an existing session and restores your settings on unlock. Install it separately from the 0.1.0 DMG. To keep the keyboard visible while waiting, turn off **Fade panel after inactivity** in Accessibility Keyboard options.
+The optional [lock screen helper](LockScreen/README.md) opens the macOS Accessibility Keyboard when you lock an existing session and restores your settings on unlock. Download the [helper ZIP](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-arm64.zip) and [checksum](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-arm64.zip.sha256) separately. You can keep your existing copy of PianoPill and its permissions. To keep the keyboard visible while waiting, turn off **Fade panel after inactivity** in Accessibility Keyboard options.
 
 ## Build
 
@@ -98,6 +100,6 @@ xcodebuild test -project PianoPill.xcodeproj -scheme PianoPill \
 ./scripts/package.sh
 ```
 
-Find the app, DMG and matching `.dmg.sha256` in `dist/`. [GitHub Actions](.github/workflows/ci.yml) tests and uploads the installer for pull requests and pushes to `main`. A matching `vX.Y.Z` tag publishes a GitHub Release.
+Find the app, DMG, standalone lock screen helper ZIP and both SHA-256 checksums in `dist/`. [GitHub Actions](.github/workflows/ci.yml) tests and uploads the installer for pull requests and pushes to `main`. A matching `vX.Y.Z` tag publishes a GitHub Release.
 
 [Regenerate artwork and screenshots](docs/Verification.md#previews) · [MIT License](LICENSE)

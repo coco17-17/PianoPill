@@ -9,13 +9,15 @@
 </p>
 
 <p align="center">
-  <strong>0.1.0</strong> · macOS 14+ · arm64 · Swift · <a href="LICENSE">MIT</a>
+  <strong>0.1.1</strong> · macOS 14+ · arm64 · Swift · <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg">下载 DMG</a></strong> ·
-  <a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg.sha256">SHA-256</a> ·
-  <a href="https://github.com/coco17-17/PianoPill/releases/tag/v0.1.0">版本说明</a>
+  <strong><a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg">下载 DMG</a></strong> ·
+  <a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg.sha256">SHA-256</a> ·
+  <strong><a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-arm64.zip">锁屏键盘助手 ZIP</a></strong> ·
+  <a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-arm64.zip.sha256">SHA-256</a> ·
+  <a href="https://github.com/coco17-17/PianoPill/releases/tag/v0.1.1">版本说明</a>
 </p>
 
 <p align="center">
@@ -32,7 +34,7 @@ PianoPill 是为触屏操作设计的 macOS 原生屏幕键盘. 在文本框中�
 
 <img align="right" src="docs/images/installer.png" width="84" alt="PianoPill 安装镜像">
 
-1. 下载 [PianoPill v0.1.0 安装包](https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg) 和 [SHA-256 校验文件](https://github.com/coco17-17/PianoPill/releases/download/v0.1.0/PianoPill-0.1.0-arm64.dmg.sha256). 将两份文件放在同一目录, 按[安装说明](docs/ReleaseNotes.md#sha-256)校验 DMG. 应用和镜像使用 ad hoc 签名, 未经 Apple 公证.
+1. 下载 [PianoPill v0.1.1 安装包](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg) 和 [SHA-256 校验文件](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg.sha256). 将两份文件放在同一目录, 按[安装说明](docs/ReleaseNotes.md#sha-256)校验 DMG. 应用和镜像使用 ad hoc 签名, 未经 Apple 公证.
 2. 打开 DMG, 把 `PianoPill.app` 拖入 `Applications`. 弹出镜像, 从应用程序目录启动. 首次启动时在屏幕右侧中间找到侧边条.
 3. 在"文本编辑"中点入空白文稿, 轻点侧边条, 选择 **打开键盘**. 如需授权, 按[权限设置](#权限与登录)操作, 再回到文稿.
 4. 首次打开键盘时默认优先选择简体拼音. 输入 `nihao`, 在输入法候选中选择"你好". 点 **语音** 旁的 **中** 切换到英文, 输入 `piano`. 点 **EN** 切回中文.
@@ -84,7 +86,7 @@ PianoPill 是为触屏操作设计的 macOS 原生屏幕键盘. 在文本框中�
 
 从系统或用户的应用程序目录首次启动时, PianoPill 会尝试注册 **登录后自动启动**. 可在 **常规** 中关闭或查看待批准状态. 输入登录密码时由 macOS 提供键盘. 点 **打开锁屏设置**, 在 **无障碍选项** 中启用 [无障碍键盘](https://support.apple.com/zh-cn/guide/mac-help/mchlaa57f797/27/mac/27).
 
-若需要登录后再次锁屏时自动显示系统键盘, 可单独安装 [锁屏键盘助手](LockScreen/README.md). 它不包含在 0.1.0 的 DMG 中. 在 **系统设置 > 无障碍 > 键盘 > 无障碍键盘** 的详情中关闭 **闲置一段时间后淡化面板**, 可防止键盘在等待输入时隐藏.
+若需要登录后再次锁屏时自动显示系统键盘, 可单独下载 [锁屏键盘助手 ZIP](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-arm64.zip) 和 [校验文件](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-arm64.zip.sha256), 按[助手安装说明](LockScreen/README.md)操作. 已授权的桌面版可以继续使用. 在 **系统设置 > 无障碍 > 键盘 > 无障碍键盘** 的详情中关闭 **闲置一段时间后淡化面板**, 可防止键盘在等待输入时隐藏.
 
 ## 编译
 
@@ -98,6 +100,6 @@ xcodebuild test -project PianoPill.xcodeproj -scheme PianoPill \
 ./scripts/package.sh
 ```
 
-`dist/` 包含应用、DMG 和配套的 `.dmg.sha256`. [GitHub Actions](.github/workflows/ci.yml) 在拉取请求和推送到 `main` 时测试并上传安装包. 推送与版本号匹配的 `vX.Y.Z` 标签才会发布 GitHub Release.
+`dist/` 包含应用、DMG、独立的锁屏键盘助手 ZIP 和两个安装包各自的 SHA-256 校验文件. [GitHub Actions](.github/workflows/ci.yml) 在拉取请求和推送到 `main` 时测试并上传安装包. 推送与版本号匹配的 `vX.Y.Z` 标签才会发布 GitHub Release.
 
 [图标与截图生成](docs/Verification.md#previews) · [MIT 许可证](LICENSE)

@@ -82,13 +82,32 @@ cmp "$installer" "$mount/.VolumeIcon.icns"
 hdiutil detach "$mount"
 mounted=false
 
+helper="PianoPillLockKeyboard-$version-arm64"
+folder="$work/$helper"
+mkdir "$folder"
+swiftc -parse-as-library LockScreen/LockScreenKeyboard.swift LockScreen/Tests.swift -o "$work/lock-tests"
+"$work/lock-tests"
+swiftc -target arm64-apple-macos14.0 -swift-version 5 -strict-concurrency=complete -Osize -parse-as-library \
+  LockScreen/Agent.swift LockScreen/LockScreenKeyboard.swift -o "$folder/PianoPillLockKeyboard"
+codesign --force --sign - --timestamp=none --identifier io.pianopill.LockKeyboard "$folder/PianoPillLockKeyboard"
+cp LockScreen/manage.sh LockScreen/README.md LICENSE "$folder/"
+ditto -c -k --keepParent --norsrc "$folder" "$folder.zip"
+ditto -x -k "$folder.zip" "$work/verify"
+unpacked="$work/verify/$helper"
+[[ -x "$unpacked/manage.sh" && -x "$unpacked/PianoPillLockKeyboard" ]] || fail "Helper executable missing."
+[[ $(lipo -archs "$unpacked/PianoPillLockKeyboard") == arm64 ]] || fail "Expected an arm64 helper."
+codesign --verify --strict --verbose=2 -R='identifier "io.pianopill.LockKeyboard"' "$unpacked/PianoPillLockKeyboard"
+diff -qr "$folder" "$unpacked"
+
 (
     cd "$work"
-    shasum -a 256 "$file" > "$file.sha256"
-    shasum -a 256 --check --strict "$file.sha256"
-    cat "$file.sha256"
+    for asset in "$file" "$helper.zip"; do
+        shasum -a 256 "$asset" > "$asset.sha256"
+        shasum -a 256 --check --strict "$asset.sha256"
+        cat "$asset.sha256"
+    done
 )
 if [[ -d "$dist/PianoPill.app" ]]; then
     mv "$dist/PianoPill.app" "$work/previous.app"
 fi
-mv "$app" "$image" "$image.sha256" "$dist/"
+mv "$app" "$image" "$image.sha256" "$folder.zip" "$folder.zip.sha256" "$dist/"

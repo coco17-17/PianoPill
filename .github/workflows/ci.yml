@@ -32,18 +32,20 @@ jobs:
             -derivedDataPath "$PWD/.build/DerivedData" -parallel-testing-enabled NO \
             CODE_SIGN_IDENTITY=- ARCHS=arm64
 
-      - name: Build, sign and verify app and disk image
+      - name: Package and verify the app and standalone lock screen helper
         run: |
           ./scripts/package.sh
           cp docs/ReleaseNotes.md dist/ReleaseNotes.md
 
-      - name: Upload disk image, checksum and notes
+      - name: Upload disk image, helper ZIP, checksums and notes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PianoPill-arm64
           path: |
             dist/*.dmg
             dist/*.dmg.sha256
+            dist/PianoPillLockKeyboard-*.zip
+            dist/PianoPillLockKeyboard-*.zip.sha256
             dist/ReleaseNotes.md
           if-no-files-found: error
           compression-level: 0
@@ -66,7 +68,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           image="PianoPill-${GITHUB_REF_NAME#v}-arm64.dmg"
-          sha256sum --check --strict "$image.sha256"
-          gh release create "$GITHUB_REF_NAME" "$image" "$image.sha256" \
+          helper="PianoPillLockKeyboard-${GITHUB_REF_NAME#v}-arm64.zip"
+          sha256sum --check --strict "$image.sha256" "$helper.sha256"
+          gh release create "$GITHUB_REF_NAME" "$image" "$image.sha256" "$helper" "$helper.sha256" \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "PianoPill $GITHUB_REF_NAME" --notes-file ReleaseNotes.md
