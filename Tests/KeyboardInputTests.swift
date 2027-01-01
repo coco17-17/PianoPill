@@ -143,17 +143,82 @@ final class KeyboardInputTests: XCTestCase {
         }
     }
 
-    func testPillToKeyboardToSystemInputWithNoExternalEvents() throws {
+    private func makeOverlay(sink: RecordingSink) throws -> (OverlayController, Preferences, SimulatedKeyboards) {
         let store = try defaults()
         let settings = Preferences(defaults: store)
-        let sink = RecordingSink()
         let zh = KeyboardSource(id: "zh", name: "拼音", languages: ["zh-Hans"])
         let en = KeyboardSource(id: "en", name: "ABC", languages: ["en"])
         let provider = SimulatedKeyboards([zh, en], current: zh)
         let sources = InputSources(provider: provider, defaults: store)
         let controller = OverlayController(preferences: settings, diagnostics: Diagnostics(), sources: sources, sink: sink)
-        defer { controller.hide() }
         controller.show()
+        return (controller, settings, provider)
+    }
+
+    func testPillAndKeyboardVoiceButtonsShareTheSameSession() throws {
+        let sink = RecordingSink()
+        let (controller, settings, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        settings.voiceMode = .hold
+        settings.voiceBinding = VoiceBinding(keyCode: CGKeyCode(kVK_RightOption), flags: [])
+        controller.showKeyboard()
+        let pill = try XCTUnwrap(controller.pillPanel.contentView as? PillView)
+        let mic = CGPoint(x: (pill.voiceStart + pill.bounds.width - pill.bounds.height) / 2, y: pill.bounds.midY)
+        let point = controller.pillPanel.convertPoint(toScreen: mic)
+        pill.pressBegan(at: point, time: 0)
+        XCTAssertTrue(pill.speaking)
+        XCTAssertEqual(sink.codes, [kVK_RightOption])
+        let panel = try XCTUnwrap(controller.keyboard.panels[.whole])
+        let keyboard = try XCTUnwrap(panel.contentView as? KeyboardView)
+        let layout = KeyboardLayout(part: .whole, bounds: keyboard.bounds)
+        let cell = try XCTUnwrap(layout.cells.first { $0.key == .voice })
+        let button = panel.convertPoint(toScreen: cell.rect.center)
+        keyboard.pressBegan(at: button, time: 0.1)
+        pill.pressEnded(at: point, time: 0.2)
+        XCTAssertTrue(pill.speaking)
+        XCTAssertEqual(sink.codes, Array(repeating: kVK_RightOption, count: 3))
+        sink.pid = 101
+        controller.cancel()
+        keyboard.pressEnded(at: button, time: 0.3)
+        XCTAssertFalse(pill.speaking)
+        XCTAssertEqual(sink.codes, Array(repeating: kVK_RightOption, count: 4))
+        settings.voiceMode = .shortcut
+        settings.voiceBinding = VoiceBinding(keyCode: CGKeyCode(kVK_ANSI_D), flags: .maskSecondaryFn)
+        keyboard.pressBegan(at: button, time: 1)
+        keyboard.pressEnded(at: button, time: 1.1)
+        keyboard.pressEnded(at: button, time: 1.2)
+        XCTAssertEqual(sink.codes.dropFirst(4), [kVK_Function, kVK_ANSI_D, kVK_ANSI_D, kVK_Function])
+    }
+
+    func testWheelDeliversTheEditSequenceOnceAndCancelsOnFocusChange() throws {
+        let sink = RecordingSink()
+        let (controller, settings, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        let pill = try XCTUnwrap(controller.pillPanel.contentView as? PillView)
+        let origin = controller.pillPanel.convertPoint(toScreen: pill.wheelCenter)
+        let screen = try XCTUnwrap(DisplayArea.screens.nearest(to: origin))
+        let wheel = WheelGeometry(anchor: origin, visibleFrame: screen.visible)
+        func swipe(_ action: PillAction, loseFocus: Bool = false) throws {
+            let slot = try XCTUnwrap(settings.layout.visibleSlots.first { settings.layout[$0] == action })
+            let target = wheel.buttonCenter(slot)
+            pill.pressBegan(at: origin, time: 0)
+            pill.pressMoved(at: target, time: 0.1)
+            if loseFocus { sink.pid = 123 }
+            pill.pressEnded(at: target, time: 0.2)
+            pill.pressEnded(at: target, time: 0.3)
+        }
+        for action: PillAction in [.selectAll, .copy, .lineEnd, .paste, .undo] { try swipe(action) }
+        try swipe(.paste, loseFocus: true)
+        let sequence = [kVK_ANSI_A, kVK_ANSI_C, kVK_RightArrow, kVK_ANSI_V, kVK_ANSI_Z]
+        XCTAssertEqual(sink.codes, sequence.flatMap { [$0, $0] })
+        XCTAssertTrue(sink.events.allSatisfy { $0.flags == .maskCommand })
+        XCTAssertEqual(sink.events.map(\.type), sequence.flatMap { _ in [CGEventType.keyDown, .keyUp] })
+    }
+
+    func testPillToKeyboardToSystemInputWithNoExternalEvents() throws {
+        let sink = RecordingSink()
+        let (controller, _, provider) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
         let pill = try XCTUnwrap(controller.pillPanel.contentView as? PillView)
         XCTAssertFalse(controller.pillPanel.canBecomeKey)
         XCTAssertFalse(controller.pillPanel.canBecomeMain)
