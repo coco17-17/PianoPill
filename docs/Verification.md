@@ -36,7 +36,7 @@ On the preceding installed build `457c31a`, the tester confirmed the keyboard ap
 
 ## 实机复核 / Device checklist
 
-先按[权限与登录](../README.md#权限与登录)完成设置, 在空白文稿中测试. Follow [Access and login](../README.md#access-and-login) and use a blank document.
+先按[权限与登录](../README.md#权限与登录)完成设置, 在空白文稿中测试. Follow [Access and login](../README.en.md#access-and-login) and use a blank document.
 
 | 操作 / Action | 预期 / Expected |
 | --- | --- |
