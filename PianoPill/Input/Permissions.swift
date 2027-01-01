@@ -44,7 +44,7 @@ enum Permissions {
             return L10n.text("系统与 App 保护覆盖", "System & App Protection Override")
         }
         if #available(macOS 27, *) {
-            return L10n.text("设备控制与数据访问", "Device Control and Data Access")
+            return L10n.text("设备控制和数据访问", "Device Control and Data Access")
         }
         return L10n.text("辅助功能", "Accessibility")
     }

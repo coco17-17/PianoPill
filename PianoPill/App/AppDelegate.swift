@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var statusItem: NSStatusItem?
     private var settings: NSWindow?
     private var accessWindow: NSWindow?
+    private var restartInProgress = false
 
     static func main() {
         guard getuid() != 0 else { return }
@@ -128,7 +129,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         accessWindow?.close()
         let view = AccessGuide(diagnostics: diagnostics, kind: kind,
                                onClose: { [weak self] in self?.accessWindow?.close() },
-                               onNext: { [weak self] next in self?.showAccess(next) })
+                               onNext: { [weak self] next in self?.showAccess(next) },
+                               onRestart: { [weak self] in await self?.restartApplication() ?? false })
         let window = NSWindow(contentViewController: NSHostingController(rootView: view))
         window.styleMask = [.titled, .closable]
         window.title = L10n.text("PianoPill 权限向导", "PianoPill Access Guide")
@@ -139,6 +141,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         updateFocus()
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+    }
+
+    private func restartApplication() async -> Bool {
+        guard !restartInProgress else { return false }
+        restartInProgress = true
+        defer { restartInProgress = false }
+
+        let url = Bundle.main.bundleURL
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.activates = false
+        do {
+            let app = try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+            try await Self.waitForLaunch(app)
+            guard app.isFinishedLaunching, !app.isTerminated,
+                  app.processIdentifier > 0, app.processIdentifier != getpid(),
+                  app.bundleURL?.standardizedFileURL.path == url.standardizedFileURL.path,
+                  app.bundleIdentifier == Bundle.main.bundleIdentifier else { return false }
+            NSApp.terminate(nil)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private nonisolated static func waitForLaunch(_ app: NSRunningApplication) async throws {
+        // Launch Services 可能先返回进程, 新实例随后才完成 AppKit 初始化.
+        for _ in 0..<80 {
+            if app.isFinishedLaunching || app.isTerminated { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
     }
 
     func windowWillClose(_ notification: Notification) {
