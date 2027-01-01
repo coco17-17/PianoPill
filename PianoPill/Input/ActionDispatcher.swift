@@ -234,7 +234,7 @@ private extension PillAction {
         case .enter: (kVK_Return, [])
         case .backspace: (kVK_Delete, [])
         case .lineEnd: (kVK_RightArrow, .maskCommand)
-        case .keyboard: nil
+        case .keyboard, .clipboard: nil
         }
     }
 }

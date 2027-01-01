@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 @MainActor
 final class OverlayController {
@@ -25,7 +26,10 @@ final class OverlayController {
     private let ball: BallView
     private let sources: InputSources
     private let shortcuts = ShortcutView(frame: CGRect(origin: .zero, size: ShortcutView.size))
+    let history = ClipboardHistory()
+    private(set) var historyPanel: PillPanel?
     private var menuSession: ActionDispatcher.Session?
+    private var menuOpen: Bool { menuSession != nil || historyPanel != nil }
     private var holdTask: Task<Void, Never>?
     private var firstKeyboardOpen = true
     private var keyboardVisible: Bool { !keyboard.panels.isEmpty }
@@ -95,7 +99,7 @@ final class OverlayController {
         ball.setAccessibilityElement(true)
         ball.setAccessibilityRole(.button)
         ball.setAccessibilityLabel(L10n.text("悬浮球快捷键", "Floating shortcuts"))
-        shortcuts.setAccessibilityLabel(L10n.text("键盘与编辑快捷键", "Keyboard and editing shortcuts"))
+        shortcuts.setAccessibilityLabel(L10n.text("键盘、剪贴板和编辑快捷键", "Keyboard, clipboard and editing shortcuts"))
         shortcuts.needsDisplay = true
         if keyboardVisible { showKeyboard() }
     }
@@ -187,10 +191,10 @@ final class OverlayController {
     private func wake() {
         fadeTask?.cancel()
         pillPanel.alphaValue = 1
-        guard shown, press == nil, menuSession == nil, !keyboardVisible else { return }
+        guard shown, press == nil, !menuOpen, !keyboardVisible else { return }
         fadeTask = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(10)) } catch { return }
-            guard let self, shown, press == nil, menuSession == nil, !keyboardVisible else { return }
+            guard let self, shown, press == nil, !menuOpen, !keyboardVisible else { return }
             await NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.28
                 self.pillPanel.animator().alphaValue = 0.76
@@ -199,7 +203,7 @@ final class OverlayController {
     }
 
     private func toggleShortcuts() {
-        if menuSession != nil {
+        if menuOpen {
             dismissShortcuts()
             wake()
             return
@@ -217,19 +221,41 @@ final class OverlayController {
     }
 
     private func dismissShortcuts() {
-        guard let session = menuSession else { return }
-        menuSession = nil
-        dispatcher.end(session)
-        shortcuts.resetPress()
-        shortcutPanel.orderOut(nil)
+        if let session = menuSession {
+            menuSession = nil
+            dispatcher.end(session)
+            shortcuts.resetPress()
+            shortcutPanel.orderOut(nil)
+        }
+        historyPanel?.orderOut(nil)
+        historyPanel = nil
         ball.menuOpen = false
+    }
+
+    private func showHistory() {
+        dismissShortcuts()
+        guard let screen = DisplayArea.screens.nearest(to: pillPanel.frame.center) else { return }
+        let content = ClipboardHistoryView(history: history) { [weak self] in
+            self?.dismissShortcuts()
+            self?.wake()
+        }
+        let view = ClipboardHost(rootView: content)
+        view.setFrameSize(ClipboardHistoryView.size)
+        let panel = PillPanel(content: view)
+        let frame = screen.shortcuts(size: view.bounds.size, nextTo: pillPanel.frame,
+                                     avoiding: keyboard.panels.values.map(\.frame))
+        panel.setFrame(frame, display: true)
+        panel.orderFrontRegardless()
+        historyPanel = panel
+        ball.menuOpen = true
     }
 
     private func choose(_ action: PillAction) {
         guard let session = menuSession else { return }
-        if action == .keyboard {
-            keyboardVisible ? closeKeyboard() : showKeyboard()
-        } else {
+        switch action {
+        case .keyboard: keyboardVisible ? closeKeyboard() : showKeyboard()
+        case .clipboard: showHistory()
+        default:
             dispatcher.perform(action, in: session)
             dismissShortcuts()
         }
@@ -237,7 +263,7 @@ final class OverlayController {
     }
 
     private func begin(at point: CGPoint, time: TimeInterval) {
-        let wasOpen = menuSession != nil
+        let wasOpen = menuOpen
         dismissShortcuts()
         keyboard.cancel()
         hintPanel.orderOut(nil)
@@ -313,4 +339,8 @@ final class OverlayController {
             self?.hintPanel.orderOut(nil)
         }
     }
+}
+
+private final class ClipboardHost: NSHostingView<ClipboardHistoryView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

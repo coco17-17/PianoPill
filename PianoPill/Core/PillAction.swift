@@ -1,5 +1,5 @@
 enum PillAction: String, Codable, CaseIterable {
-    case selectAll, copy, paste, undo, redo, enter, backspace, lineEnd, keyboard
+    case selectAll, copy, paste, undo, redo, enter, backspace, lineEnd, keyboard, clipboard
 
     var title: String {
         switch self {
@@ -12,6 +12,7 @@ enum PillAction: String, Codable, CaseIterable {
         case .backspace: L10n.text("退格", "Delete")
         case .lineEnd: L10n.text("行尾", "Line End")
         case .keyboard: L10n.text("键盘", "Keyboard")
+        case .clipboard: L10n.text("剪贴板历史", "Clipboard History")
         }
     }
 
@@ -26,6 +27,7 @@ enum PillAction: String, Codable, CaseIterable {
         case .backspace: "delete.left"
         case .lineEnd: "arrow.right.to.line"
         case .keyboard: "keyboard"
+        case .clipboard: "list.clipboard"
         }
     }
 }

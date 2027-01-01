@@ -64,6 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         add(overlay.keyboard.panels.isEmpty ? L10n.text("显示键盘", "Show Keyboard") : L10n.text("收起键盘", "Hide Keyboard"),
             "keyboard", #selector(toggleKeyboard))
         add(L10n.text("复位位置", "Reset Position"), "scope", #selector(reset))
+        if overlay.history.isEnabled {
+            add(L10n.text("停用并清空剪贴板历史", "Stop & Clear Clipboard History"), "list.clipboard", #selector(stopHistory))
+        }
         menu.addItem(.separator())
         if !Permissions.canPost {
             add(L10n.text("键盘授权向导...", "Keyboard Access Guide..."), "lock.shield", #selector(keyboardAccess))
@@ -78,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         overlay.shown ? overlay.hide() : overlay.show()
     }
 
+    @objc private func stopHistory() { overlay?.history.stop() }
     @objc private func reset() { overlay?.reset() }
     @objc private func toggleKeyboard() {
         guard let overlay else { return }
@@ -188,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         NotificationCenter.default.removeObserver(self)
         DistributedNotificationCenter.default().removeObserver(self)
         overlay?.hide()
+        overlay?.history.stop()
         if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
     }
 }

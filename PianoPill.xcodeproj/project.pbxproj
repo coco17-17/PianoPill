@@ -9,7 +9,9 @@
 /* Begin PBXBuildFile section */
 		046ED5B3FDBA6A21B0BD0DE8 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05B47B6C1B184DDC732FB1D3 /* Preferences.swift */; };
 		0829966F3EB240FB3319FA25 /* VoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C591B80ED31D7B78E600319 /* VoiceTests.swift */; };
+		455DEC9097BC4815BEE939FB /* ClipboardHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 524A1DCEF6B649F4B5131E54 /* ClipboardHistoryTests.swift */; };
 		0B5EEAE8CB095EB0C86AB1B4 /* Permissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E79C01CD21B7EB113795EAC /* Permissions.swift */; };
+		BDEE84FB5D344938BBD8196A /* ClipboardHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47E1F97787AC44C5906A6AE4 /* ClipboardHistory.swift */; };
 		25A2E06AE1DF305870977409 /* Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7F99F5FAE3E28C3D62CDC0 /* Diagnostics.swift */; };
 		51F707B2D5AD317802224781 /* PillAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A5A753958BB1BA1B98B0CCC /* PillAction.swift */; };
 		5723C6F47228DA31D9367E5E /* VoiceBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12C828905F2D4134F8E99E87 /* VoiceBinding.swift */; };
@@ -23,6 +25,7 @@
 		8BE32B6CB72500A4669D15D5 /* PillPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 818C1D0DCAF5A7601224A19E /* PillPanel.swift */; };
 		96A46D32044F98CB6A10672A /* KeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A055FE31133AF579863C440D /* KeyboardView.swift */; };
 		99DB82E87F5AE6FE7F5608E4 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEAF1CF1DEE27A6104DCBAAF /* SettingsView.swift */; };
+		0A1C902A44DD4ED3BB9754B2 /* ClipboardHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89005DA717974BD59D3DC373 /* ClipboardHistoryView.swift */; };
 		A55CAC4CFCB64C078A27F7D9 /* AccessGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18453990E0644B40B9EADAC8 /* AccessGuide.swift */; };
 		9F1145C50D948B823B86F5D8 /* PressSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822F2F02829B3BBEB6DB7BCB /* PressSurface.swift */; };
 		A53013D89E9BFB3DFC6695DB /* KeyboardInputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E95E58078BB91B8A9F2F470 /* KeyboardInputTests.swift */; };
@@ -59,7 +62,9 @@
 		32AE3EEC9B64308C0974D885 /* InputSources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputSources.swift; sourceTree = "<group>"; };
 		3B5A7E371A3102E9DF396E29 /* KeyboardLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardLayout.swift; sourceTree = "<group>"; };
 		3E79C01CD21B7EB113795EAC /* Permissions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Permissions.swift; sourceTree = "<group>"; };
+		47E1F97787AC44C5906A6AE4 /* ClipboardHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHistory.swift; sourceTree = "<group>"; };
 		4C591B80ED31D7B78E600319 /* VoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceTests.swift; sourceTree = "<group>"; };
+		524A1DCEF6B649F4B5131E54 /* ClipboardHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHistoryTests.swift; sourceTree = "<group>"; };
 		53D86C9E6A9FED6C246A4858 /* PianoPill.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PianoPill.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		58A79DB2530538BFA16F2062 /* InputSourcesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputSourcesTests.swift; sourceTree = "<group>"; };
 		752A58641462317D1B373221 /* DispatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DispatcherTests.swift; sourceTree = "<group>"; };
@@ -74,6 +79,7 @@
 		B80501D2688C272AF63319D5 /* ActionDispatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionDispatcher.swift; sourceTree = "<group>"; };
 		B8C3BCFAEEF3EE1E2B5D7671 /* LocalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationTests.swift; sourceTree = "<group>"; };
 		BEAF1CF1DEE27A6104DCBAAF /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		89005DA717974BD59D3DC373 /* ClipboardHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHistoryView.swift; sourceTree = "<group>"; };
 		18453990E0644B40B9EADAC8 /* AccessGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessGuide.swift; sourceTree = "<group>"; };
 		C53148F24788C56ED8A65CAA /* VoiceShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceShortcut.swift; sourceTree = "<group>"; };
 		048C623429EB4FDC97034C52 /* ShortcutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutView.swift; sourceTree = "<group>"; };
@@ -116,6 +122,7 @@
 				818C1D0DCAF5A7601224A19E /* PillPanel.swift */,
 				822F2F02829B3BBEB6DB7BCB /* PressSurface.swift */,
 				BEAF1CF1DEE27A6104DCBAAF /* SettingsView.swift */,
+				89005DA717974BD59D3DC373 /* ClipboardHistoryView.swift */,
 				18453990E0644B40B9EADAC8 /* AccessGuide.swift */,
 				048C623429EB4FDC97034C52 /* ShortcutView.swift */,
 			);
@@ -131,6 +138,7 @@
 				163E3EEA04799A525565BCED /* KeyboardLayoutTests.swift */,
 				B8C3BCFAEEF3EE1E2B5D7671 /* LocalizationTests.swift */,
 				4C591B80ED31D7B78E600319 /* VoiceTests.swift */,
+				524A1DCEF6B649F4B5131E54 /* ClipboardHistoryTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -155,6 +163,7 @@
 				32AE3EEC9B64308C0974D885 /* InputSources.swift */,
 				ADA4718627312E42679B6397 /* KeyboardInput.swift */,
 				3E79C01CD21B7EB113795EAC /* Permissions.swift */,
+				47E1F97787AC44C5906A6AE4 /* ClipboardHistory.swift */,
 				C53148F24788C56ED8A65CAA /* VoiceShortcut.swift */,
 			);
 			path = Input;
@@ -284,6 +293,7 @@
 				C4DFF9CE5F0C3D6D62FF7F62 /* KeyboardLayoutTests.swift in Sources */,
 				6AFE0F1A5A21A67CAD565209 /* LocalizationTests.swift in Sources */,
 				0829966F3EB240FB3319FA25 /* VoiceTests.swift in Sources */,
+				455DEC9097BC4815BEE939FB /* ClipboardHistoryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -303,12 +313,14 @@
 				5730EB816571A56AF5BD8CB5 /* L10n.swift in Sources */,
 				DC9C2D827B48BA32719671FC /* OverlayController.swift in Sources */,
 				0B5EEAE8CB095EB0C86AB1B4 /* Permissions.swift in Sources */,
+				BDEE84FB5D344938BBD8196A /* ClipboardHistory.swift in Sources */,
 				51F707B2D5AD317802224781 /* PillAction.swift in Sources */,
 				8BE32B6CB72500A4669D15D5 /* PillPanel.swift in Sources */,
 				046ED5B3FDBA6A21B0BD0DE8 /* Preferences.swift in Sources */,
 				9F1145C50D948B823B86F5D8 /* PressSurface.swift in Sources */,
 				B5F98DD48B8F8DEF77BEDBF8 /* ScreenGeometry.swift in Sources */,
 				99DB82E87F5AE6FE7F5608E4 /* SettingsView.swift in Sources */,
+				0A1C902A44DD4ED3BB9754B2 /* ClipboardHistoryView.swift in Sources */,
 				A55CAC4CFCB64C078A27F7D9 /* AccessGuide.swift in Sources */,
 				5723C6F47228DA31D9367E5E /* VoiceBinding.swift in Sources */,
 				897ECB2A8DE9EE87177273C2 /* VoiceShortcut.swift in Sources */,

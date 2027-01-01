@@ -194,7 +194,7 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         let menu = try XCTUnwrap(controller.shortcutPanel.contentView as? ShortcutView)
         let rects = PillAction.allCases.map { menu.frame(for: $0) }
-        XCTAssertEqual(rects.count, 9)
+        XCTAssertEqual(rects.count, 10)
         for (index, rect) in rects.enumerated() {
             XCTAssertTrue(menu.bounds.contains(rect))
             XCTAssertTrue(rect.width >= 44 && rect.height >= 44)
@@ -211,6 +211,31 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         XCTAssertTrue(sink.events.isEmpty)
         XCTAssertTrue(sink.dictationTargets.isEmpty)
+    }
+
+    func testOpeningHistoryDoesNotStartRecordingOrSendKeys() throws {
+        let sink = RecordingSink()
+        sink.canPost = false
+        let (controller, _, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        try tapBall(controller)
+        try choose(.clipboard, in: controller)
+        let panel = try XCTUnwrap(controller.historyPanel)
+        XCTAssertTrue(panel.isVisible)
+        XCTAssertFalse(panel.canBecomeKey)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
+        XCTAssertTrue(controller.keyboard.panels.isEmpty)
+        XCTAssertFalse(controller.history.isEnabled)
+        XCTAssertTrue(controller.history.entries.isEmpty)
+        try tapBall(controller)
+        XCTAssertNil(controller.historyPanel)
+        XCTAssertFalse(panel.isVisible)
+        try tapBall(controller)
+        try choose(.clipboard, in: controller)
+        controller.cancel()
+        XCTAssertNil(controller.historyPanel)
+        XCTAssertFalse(controller.history.isEnabled)
+        XCTAssertTrue(sink.events.isEmpty)
     }
 
     func testAccessGuidesOnlyFollowBlockedActionsAndNeverReplayKeys() throws {

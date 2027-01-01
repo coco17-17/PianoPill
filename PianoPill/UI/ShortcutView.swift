@@ -2,7 +2,7 @@ import AppKit
 
 @MainActor
 final class ShortcutView: PressSurface {
-    static let size = CGSize(width: 304, height: 216)
+    static let size = CGSize(width: 304, height: 272)
     private let edits: [PillAction] = [.selectAll, .copy, .paste, .lineEnd, .undo, .redo, .enter, .backspace]
     private var pressed: PillAction? { didSet { needsDisplay = true } }
     var keyboardVisible = false { didSet { needsDisplay = true } }
@@ -16,9 +16,12 @@ final class ShortcutView: PressSurface {
         if action == .keyboard {
             return CGRect(x: inset, y: bounds.height - inset - 52, width: width, height: 52)
         }
+        if action == .clipboard {
+            return CGRect(x: inset, y: bounds.height - inset - 52 - gap - 48, width: width, height: 48)
+        }
         guard let index = edits.firstIndex(of: action) else { return .zero }
         let w = (width - gap * 3) / 4
-        let h = (bounds.height - inset * 2 - 52 - gap * 2) / 2
+        let h = (bounds.height - inset * 2 - 52 - 48 - gap * 3) / 2
         return CGRect(x: inset + CGFloat(index % 4) * (w + gap), y: inset + CGFloat(1 - index / 4) * (h + gap),
                       width: w, height: h)
     }
@@ -61,6 +64,14 @@ final class ShortcutView: PressSurface {
         Ink.icon(icon, at: CGPoint(x: top.minX + 29, y: top.midY), size: 18, color: Ink.graphite)
         Ink.label(title, at: top.center, size: 16, color: Ink.graphite, weight: .semibold)
         Ink.icon("chevron.right", at: CGPoint(x: top.maxX - 22, y: top.midY), size: 12, color: Ink.graphite)
+
+        let history = frame(for: .clipboard)
+        let row = NSBezierPath(roundedRect: history, xRadius: 13, yRadius: 13)
+        Ink.mint.withAlphaComponent(pressed == .clipboard ? 0.30 : 0.11).setFill()
+        row.fill()
+        Ink.icon(PillAction.clipboard.symbol, at: CGPoint(x: history.minX + 29, y: history.midY), size: 18, color: Ink.mint)
+        Ink.label(PillAction.clipboard.title, at: history.center, size: 15, color: Ink.mint, weight: .semibold)
+        Ink.icon("chevron.right", at: CGPoint(x: history.maxX - 22, y: history.midY), size: 12, color: Ink.mint)
 
         for action in edits {
             let rect = frame(for: action)
