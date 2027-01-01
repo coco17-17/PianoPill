@@ -27,9 +27,8 @@ final class LoginItem: ObservableObject {
 
     func registerOnFirstLaunch() {
         guard !defaults.bool(forKey: "loginItemConfigured") else { return }
-        // 仅首次安装时启用. 用户在系统设置中关闭或移除后不再自动注册.
-        defaults.set(true, forKey: "loginItemConfigured")
-        if service.status == .notRegistered { setEnabled(true) }
+        // 首次启动时系统可能尚未创建登录项记录.
+        setEnabled(true)
     }
 
     func setEnabled(_ enabled: Bool) {

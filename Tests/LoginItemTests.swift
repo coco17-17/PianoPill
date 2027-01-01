@@ -47,6 +47,22 @@ final class LoginItemTests: XCTestCase {
         XCTAssertEqual(next.status, .enabled)
     }
 
+    func testFirstLaunchRegistersAppWithoutExistingRecord() throws {
+        let service = SimulatedLoginService()
+        let store = try makeStore()
+        service.status = .notFound
+        let item = LoginItem(service: service, defaults: store)
+        item.registerOnFirstLaunch()
+        XCTAssertTrue(item.registered)
+        XCTAssertEqual(service.registrations, 1)
+
+        service.status = .notFound
+        let next = LoginItem(service: service, defaults: store)
+        next.registerOnFirstLaunch()
+        XCTAssertFalse(next.registered)
+        XCTAssertEqual(service.registrations, 1)
+    }
+
     func testSystemApprovalAndExternalRemovalAreRespected() throws {
         let service = SimulatedLoginService()
         let store = try makeStore()
