@@ -5,6 +5,7 @@ struct SettingsView: View {
     @ObservedObject var preferences: Preferences
     @ObservedObject var diagnostics: Diagnostics
     @ObservedObject var sources: InputSources
+    @ObservedObject var loginItem: LoginItem
     var onReset: () -> Void
     var onLanguage: () -> Void
     var onAccess: (AccessKind) -> Void
@@ -58,6 +59,26 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var general: some View {
+        Section {
+            Toggle(L10n.text("登录后自动启动", "Open at login"),
+                   isOn: Binding(get: { loginItem.registered }, set: { loginItem.setEnabled($0) }))
+            if loginItem.status == .requiresApproval {
+                Button(L10n.text("等待批准, 打开系统登录项", "Approval needed. Open Login Items"),
+                       action: loginItem.openLoginSettings)
+            }
+            if loginItem.status == .notFound || loginItem.failure != nil {
+                Text(loginItem.failure ?? L10n.text("找不到登录项. 请从应用程序目录打开 PianoPill.",
+                                                     "Login item unavailable. Open PianoPill from Applications."))
+                    .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Button(L10n.text("打开系统登录项", "Open Login Items"), action: loginItem.openLoginSettings)
+            }
+            LabeledContent(L10n.text("登录窗口键盘", "Login window keyboard")) {
+                Button(L10n.text("打开锁屏设置", "Open Lock Screen Settings"), action: loginItem.openLockSettings)
+            }
+            Text(L10n.text("登录前由系统处理密码输入. 在锁屏 > 无障碍选项中打开无障碍键盘, 登录后可使用 PianoPill.",
+                           "macOS handles passwords before login. In Lock Screen > Accessibility Options, enable Accessibility Keyboard. PianoPill starts after login."))
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
         Section {
             Picker(L10n.text("界面语言", "Interface language"), selection: languageChoice) {
                 ForEach(L10n.Language.allCases) { item in Text(item.title).tag(item) }

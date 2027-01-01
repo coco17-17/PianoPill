@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private let diagnostics = Diagnostics()
     private let focus = FocusedInputObserver()
     private let inputSink = SystemEventSink()
+    private lazy var loginItem = LoginItem()
     private var suspended = false
     private lazy var preferences = Preferences()
     private lazy var sources = InputSources()
@@ -30,10 +31,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         #endif
         if CommandLine.arguments.contains("--access-status") {
             diagnostics.captureTarget()
-            let status = "events=\(diagnostics.canPost) ax=\(diagnostics.axTrusted) perApp=\(Permissions.supportsAppSelection)\n"
+            let status = "events=\(diagnostics.canPost) ax=\(diagnostics.axTrusted) perApp=\(Permissions.supportsAppSelection) login=\(loginItem.status == .enabled) approval=\(loginItem.status == .requiresApproval)\n"
             FileHandle.standardOutput.write(Data(status.utf8))
             NSApp.terminate(nil)
             return
+        }
+        let directory = Bundle.main.bundleURL.deletingLastPathComponent().standardizedFileURL.path
+        let installed = FileManager.default.urls(for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
+        if installed.contains(where: { $0.standardizedFileURL.path == directory }) {
+            loginItem.registerOnFirstLaunch()
         }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let icon = NSImage(systemSymbolName: "rectangle.rightthird.inset.filled", accessibilityDescription: "PianoPill")
@@ -187,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         overlay?.closeKeyboard()
         diagnostics.captureTarget()
         if settings == nil {
-            let view = SettingsView(preferences: preferences, diagnostics: diagnostics, sources: sources,
+            let view = SettingsView(preferences: preferences, diagnostics: diagnostics, sources: sources, loginItem: loginItem,
                                     onReset: { [weak self] in self?.reset() },
                                     onLanguage: { [weak self] in self?.languageChanged() },
                                     onAccess: { [weak self] kind in self?.showAccess(kind) })
@@ -279,6 +285,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func applicationDidBecomeActive(_ notification: Notification) {
         if overlay != nil {
+            loginItem.refresh()
             diagnostics.checkPermissions()
             sources.refresh()
         }
