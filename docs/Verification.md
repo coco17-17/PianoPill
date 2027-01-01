@@ -18,9 +18,21 @@ macOS 27.3.1 (26C91) · Xcode 27.3 (27C47) · Swift 5 · `SWIFT_STRICT_CONCURREN
 
 The local DMG file icon uses Finder metadata that may be lost in transit. The volume icon travels inside the image. Packaging verifies both `.VolumeIcon.icns` and the volume's custom icon flag.
 
-测试使用模拟输入源、事件接收器、剪贴板和登录项服务. 之前的 [Xiaomi Pad 8 Pro 验证记录](https://github.com/coco17-17/PianoPill/blob/12f10457a57ce3be73e23bad7c66df6399fdf41d/docs/Verification.md) 对应旧版界面, 两种语言各通过 60 项检查. 下表列出当前版本的实机复核步骤.
+## Pad 实测 / Device results
 
-Tests use simulated input sources, event sinks, clipboard and login services. The [earlier Xiaomi Pad 8 Pro report](https://github.com/coco17-17/PianoPill/blob/12f10457a57ce3be73e23bad7c66df6399fdf41d/docs/Verification.md) covers a previous interface with 60 checks in each language. Use the checklist below for the current build.
+Xiaomi Pad 8 Pro · macOS 27.3 (26C5035r) · arm64
+
+| 范围 / Scope | 结果 / Result |
+| --- | --- |
+| 独立用例 / Standalone suite | 在开发机编译, 在 Pad 上分别使用中英文界面运行. 每轮 98 个用例, 6,658 次断言, 0 次失败. 输入源、事件接收器、剪贴板和登录项使用模拟对象. / Both languages passed 98 cases and 6,658 assertions per run. The host-built runner used test doubles for input sources, event delivery, clipboard and login services. |
+| 系统输入法 / Native input sources | 在独立测试窗口内用 ABC 输入 `piano`, 用简体拼音输入 `nihao` 后按空格得到"你好". 两项完全匹配, 测试结束后恢复原输入源. / A dedicated test window received `piano` through ABC and 你好 through Pinyin - Simplified with Space. Both matched, and the previous input source was restored. |
+| 安装与权限 / Install and access | `ede0b44` 的本地构建安装到用户应用程序目录. 主程序与本地构建校验值一致. 向导显示打开系统设置、定位当前应用、稍后、重新检查. 手动添加并重开后, 按键和辅助访问均通过. / The user Applications copy matched the local executable. The guide offered Open System Settings, Show in Finder, Later and Check Again. Both access checks passed after manual setup and relaunch. |
+| 自动显示 / Auto-show | 在 `ede0b44` 的访达和系统设置搜索框上检测到 1072 × 358 键盘和 36 × 100 侧边触控区域. / Finder and System Settings search each showed a 1072 × 358 keyboard alongside a 36 × 100 handle hit area. |
+| 登录项 / Open at login | `ede0b44` 首次注册成功, 重开后状态仍为 `enabled`. 未注销、重启设备或测试登录密码. / Registration succeeded and remained enabled across an app relaunch. No sign-out, reboot or password entry was performed. |
+
+在前一轮安装的 [`457c31a`](https://github.com/coco17-17/PianoPill/commit/457c31ac688d81a512c815331faf456ea620724c) 上, 用户确认聚焦上方可见键盘, 并确认点按语音亮起、再点熄灭并停止. 实测聚焦窗口位于第 23 层, 键盘升到第 25 层. 听写测试仅检查系统菜单状态和测试框是否出现文字, 未保存音频、转写或搜索内容.
+
+On the preceding installed build `457c31a`, the tester confirmed the keyboard appeared above Spotlight and that tapping Voice started and stopped Dictation with matching visual feedback. The keyboard moved to layer 25 above Spotlight at layer 23. The Dictation check observed menu state and whether the blank test field received text. No audio, transcript or search text was saved.
 
 ## 实机复核 / Device checklist
 
