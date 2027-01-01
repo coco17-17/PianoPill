@@ -1,14 +1,14 @@
 import Combine
 import Foundation
 
-enum PillSize: String, CaseIterable {
+enum HandleSize: String, CaseIterable {
     case small, medium, large
 
     var size: CGSize {
         switch self {
-        case .small: CGSize(width: 44, height: 44)
-        case .medium: CGSize(width: 54, height: 54)
-        case .large: CGSize(width: 66, height: 66)
+        case .small: CGSize(width: 32, height: 82)
+        case .medium: CGSize(width: 36, height: 100)
+        case .large: CGSize(width: 40, height: 118)
         }
     }
 
@@ -24,7 +24,7 @@ enum PillSize: String, CaseIterable {
 @MainActor
 final class Preferences: ObservableObject {
     private let defaults: UserDefaults
-    @Published var size: PillSize {
+    @Published var size: HandleSize {
         didSet {
             defaults.set(size.rawValue, forKey: "pillSize")
             if oldValue != size { onResize?() }
@@ -36,15 +36,8 @@ final class Preferences: ObservableObject {
             if oldValue != autoKeyboard { onAutoKeyboard?() }
         }
     }
-    @Published var edgeHiding: Bool {
-        didSet {
-            defaults.set(edgeHiding, forKey: "edgeHiding")
-            if !edgeHiding { dockedEdge = nil }
-            if oldValue != edgeHiding { onResize?() }
-        }
-    }
     var dockedEdge: DockEdge? {
-        get { edgeHiding ? defaults.string(forKey: "dockedEdge").flatMap(DockEdge.init) : nil }
+        get { defaults.string(forKey: "dockedEdge").flatMap(DockEdge.init) }
         set { defaults.set(newValue?.rawValue, forKey: "dockedEdge") }
     }
     @Published var split: Bool {
@@ -79,9 +72,8 @@ final class Preferences: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        size = defaults.string(forKey: "pillSize").flatMap(PillSize.init) ?? .medium
+        size = defaults.string(forKey: "pillSize").flatMap(HandleSize.init) ?? .medium
         autoKeyboard = defaults.object(forKey: "autoKeyboard") as? Bool ?? true
-        edgeHiding = defaults.object(forKey: "edgeHiding") as? Bool ?? true
         split = defaults.bool(forKey: "splitKeyboard")
         voiceMode = defaults.string(forKey: "voiceMode").flatMap(VoiceMode.init) ?? .dictation
         voiceBinding = VoiceBinding.restore(from: defaults)

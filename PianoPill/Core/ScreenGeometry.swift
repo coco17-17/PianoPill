@@ -3,13 +3,6 @@ import Foundation
 
 enum DockEdge: String {
     case left, right
-
-    var inward: CGFloat { self == .left ? 1 : -1 }
-
-    func distance(from start: CGPoint, to end: CGPoint) -> CGFloat {
-        let dx = (end.x - start.x) * inward
-        return dx > abs(end.y - start.y) ? dx : 0
-    }
 }
 
 struct DisplayArea {
@@ -28,36 +21,29 @@ struct DisplayArea {
         return CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: size)
     }
 
-    func pill(size: CGSize, at center: CGPoint?) -> CGRect {
-        let fallback = CGPoint(x: visible.maxX - size.width / 2 - 28, y: visible.midY)
-        return floatingRect(size: size, center: center ?? fallback)
+    func nearestEdge(to point: CGPoint) -> DockEdge {
+        point.x < visible.midX ? .left : .right
     }
 
-    func dockingEdge(for ball: CGRect) -> DockEdge? {
-        if ball.minX - visible.minX <= 18 { return .left }
-        if visible.maxX - ball.maxX <= 18 { return .right }
-        return nil
-    }
-
-    func edgeHandle(on edge: DockEdge, y: CGFloat) -> CGRect {
-        let height = min(94, visible.height)
-        let width: CGFloat = 26
+    func edgeHandle(on edge: DockEdge, y: CGFloat, size: CGSize) -> CGRect {
+        let height = min(size.height, visible.height)
+        let width = min(size.width, visible.width)
         let x = edge == .left ? visible.minX : visible.maxX - width
-        let top = min(visible.maxY - height, max(visible.minY, y - height / 2))
-        return CGRect(x: x, y: top.rounded(), width: width, height: height)
+        let bottom = min(visible.maxY - height, max(visible.minY, (y - height / 2).rounded()))
+        return CGRect(x: x, y: bottom, width: width, height: height)
     }
 
-    func shortcuts(size: CGSize, nextTo ball: CGRect, avoiding panels: [CGRect]) -> CGRect {
-        let dx = ball.width / 2 + size.width / 2 + 10
-        let dy = ball.height / 2 + size.height / 2 + 10
-        let right = ball.midX < visible.midX ? dx : -dx
-        let above = ball.midY < visible.midY ? dy : -dy
+    func shortcuts(size: CGSize, nextTo handle: CGRect, avoiding panels: [CGRect]) -> CGRect {
+        let dx = handle.width / 2 + size.width / 2 + 10
+        let dy = handle.height / 2 + size.height / 2 + 10
+        let right = handle.midX < visible.midX ? dx : -dx
+        let above = handle.midY < visible.midY ? dy : -dy
         let centers = [
-            CGPoint(x: ball.midX + right, y: ball.midY), CGPoint(x: ball.midX - right, y: ball.midY),
-            CGPoint(x: ball.midX, y: ball.midY + above), CGPoint(x: ball.midX, y: ball.midY - above)
+            CGPoint(x: handle.midX + right, y: handle.midY), CGPoint(x: handle.midX - right, y: handle.midY),
+            CGPoint(x: handle.midX, y: handle.midY + above), CGPoint(x: handle.midX, y: handle.midY - above)
         ]
         let frames = centers.map { floatingRect(size: size, center: $0) }
-        let clear = frames.filter { !$0.intersects(ball) }
+        let clear = frames.filter { !$0.intersects(handle) }
         return clear.first { frame in !panels.contains(where: frame.intersects) } ?? clear.first ?? frames[0]
     }
 }

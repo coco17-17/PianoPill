@@ -27,6 +27,6 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(L10n.Language.allCases.map(\.id), ["system", "zh-Hans", "en"])
         XCTAssertEqual(PillAction.selectAll.rawValue, "selectAll")
         XCTAssertEqual(PillAction.selectAll.title, L10n.text("全选", "Select All"))
-        XCTAssertEqual(PillSize.medium.title, L10n.text("中", "Medium"))
+        XCTAssertEqual(HandleSize.medium.title, L10n.text("中", "Medium"))
     }
 }

@@ -55,38 +55,40 @@ final class ShortcutView: PressSurface {
 
     override func draw(_ dirtyRect: NSRect) {
         Ink.surface(bounds, radius: 23)
-        let top = frame(for: .keyboard)
-        let button = NSBezierPath(roundedRect: top, xRadius: 14, yRadius: 14)
-        let pale = NSColor(srgbRed: 0.70, green: 0.97, blue: 0.90, alpha: 1)
-        NSGradient(starting: pressed == .keyboard ? .white : pale, ending: Ink.mint)?.draw(in: button, angle: -20)
-        let title = keyboardVisible ? L10n.text("收起键盘", "Hide Keyboard") : L10n.text("打开键盘", "Open Keyboard")
-        let icon = keyboardVisible ? "keyboard.chevron.compact.down" : "keyboard"
-        Ink.icon(icon, at: CGPoint(x: top.minX + 29, y: top.midY), size: 18, color: Ink.graphite)
-        Ink.label(title, at: top.center, size: 16, color: Ink.graphite, weight: .semibold)
-        Ink.icon("chevron.right", at: CGPoint(x: top.maxX - 22, y: top.midY), size: 12, color: Ink.graphite)
-
-        let history = frame(for: .clipboard)
-        let row = NSBezierPath(roundedRect: history, xRadius: 13, yRadius: 13)
-        Ink.mint.withAlphaComponent(pressed == .clipboard ? 0.30 : 0.11).setFill()
-        row.fill()
-        Ink.icon(PillAction.clipboard.symbol, at: CGPoint(x: history.minX + 29, y: history.midY), size: 18, color: Ink.mint)
-        Ink.label(PillAction.clipboard.title, at: history.center, size: 15, color: Ink.mint, weight: .semibold)
-        Ink.icon("chevron.right", at: CGPoint(x: history.maxX - 22, y: history.midY), size: 12, color: Ink.mint)
-
-        for action in edits {
+        for action in PillAction.allCases {
             let rect = frame(for: action)
-            let face = NSBezierPath(roundedRect: rect, xRadius: 13, yRadius: 13)
             let selected = action == pressed
-            (selected ? Ink.mint : NSColor.white.withAlphaComponent(0.085)).setFill()
-            face.fill()
-            NSColor.white.withAlphaComponent(0.09).setStroke()
-            face.lineWidth = 0.7
-            face.stroke()
-            let accent = action == .backspace ? NSColor.systemOrange : NSColor.white
-            Ink.icon(action.symbol, at: CGPoint(x: rect.midX, y: rect.midY + 9),
-                     size: 18, color: selected ? Ink.graphite : accent)
-            Ink.label(action.title, at: CGPoint(x: rect.midX, y: rect.midY - 14), size: 12,
-                      color: selected ? Ink.graphite : .white, maxWidth: rect.width - 6)
+            let color: NSColor = selected ? .white : Ink.foreground
+            drawFace(rect, primary: action == .keyboard, selected: selected)
+            if action == .keyboard || action == .clipboard {
+                let title = action == .clipboard ? action.title :
+                    keyboardVisible ? L10n.text("收起键盘", "Hide Keyboard") : L10n.text("打开键盘", "Open Keyboard")
+                let icon = action == .keyboard && keyboardVisible ? "keyboard.chevron.compact.down" : action.symbol
+                Ink.icon(icon, at: CGPoint(x: rect.minX + 29, y: rect.midY),
+                         size: 18, color: selected ? .white : Ink.accent)
+                Ink.label(title, at: rect.center, size: 16, color: color, weight: .semibold)
+                Ink.icon("chevron.right", at: CGPoint(x: rect.maxX - 22, y: rect.midY),
+                         size: 12, color: selected ? .white : Ink.soft)
+            } else {
+                Ink.icon(action.symbol, at: CGPoint(x: rect.midX, y: rect.midY + 9), size: 18, color: color)
+                Ink.label(action.title, at: CGPoint(x: rect.midX, y: rect.midY - 14), size: 12,
+                          color: color, maxWidth: rect.width - 6)
+            }
         }
+    }
+
+    private func drawFace(_ rect: CGRect, primary: Bool, selected: Bool) {
+        let face = NSBezierPath(roundedRect: rect, xRadius: 14, yRadius: 14)
+        if selected {
+            Ink.accent.setFill()
+            face.fill()
+        } else {
+            let tint: NSColor = primary ? Ink.accent : .white
+            NSGradient(starting: tint.withAlphaComponent(primary ? 0.14 : 0.48),
+                       ending: tint.withAlphaComponent(primary ? 0.06 : 0.88))?.draw(in: face, angle: 85)
+        }
+        Ink.soft.withAlphaComponent(0.18).setStroke()
+        face.lineWidth = 0.8
+        face.stroke()
     }
 }

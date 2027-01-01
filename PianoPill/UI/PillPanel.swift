@@ -19,7 +19,7 @@ final class PillPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .ignoresCycle]
         animationBehavior = .none
         hasShadow = true
-        appearance = NSAppearance(named: .darkAqua)
+        appearance = NSAppearance(named: .aqua)
     }
 }
 
@@ -31,23 +31,27 @@ extension DisplayArea {
 
 @MainActor
 enum Ink {
-    static let mint = NSColor(srgbRed: 0.40, green: 0.902, blue: 0.765, alpha: 1)
-    static let graphite = NSColor(srgbRed: 0.075, green: 0.086, blue: 0.105, alpha: 1)
-    static let soft = NSColor.white.withAlphaComponent(0.68)
+    static let foreground = NSColor(srgbRed: 29/255, green: 41/255, blue: 60/255, alpha: 1)
+    static let soft = NSColor(srgbRed: 83/255, green: 97/255, blue: 117/255, alpha: 1)
+    static let accent = NSColor(srgbRed: 7/255, green: 93/255, blue: 199/255, alpha: 1)
+    static let surfaceTop = NSColor.white.withAlphaComponent(0.94)
+    static let surfaceBottom = NSColor(srgbRed: 239/255, green: 244/255, blue: 251/255, alpha: 0.89)
 
     static func surface(_ rect: CGRect, radius: CGFloat) {
         let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius)
-        let light = NSColor(srgbRed: 0.16, green: 0.173, blue: 0.20, alpha: 0.98)
-        NSGradient(starting: graphite, ending: light)?.draw(in: path, angle: 90)
-        NSColor.white.withAlphaComponent(0.20).setStroke()
+        NSGradient(starting: surfaceBottom, ending: surfaceTop)?.draw(in: path, angle: 90)
+        soft.withAlphaComponent(0.22).setStroke()
         path.stroke()
+        NSColor.white.withAlphaComponent(0.88).setStroke()
+        NSBezierPath(roundedRect: rect.insetBy(dx: 1.5, dy: 1.5),
+                     xRadius: radius - 1, yRadius: radius - 1).stroke()
     }
 
-    static func label(_ string: String, at center: CGPoint, size: CGFloat, color: NSColor = .white,
+    static func label(_ string: String, at center: CGPoint, size: CGFloat, color: NSColor? = nil,
                       weight: NSFont.Weight = .medium, maxWidth: CGFloat? = nil) {
         func styled(_ size: CGFloat) -> NSAttributedString {
             NSAttributedString(string: string, attributes: [
-                .font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color
+                .font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color ?? foreground
             ])
         }
         var text = styled(size)
@@ -58,9 +62,9 @@ enum Ink {
         text.draw(at: CGPoint(x: center.x - extent.width / 2, y: center.y - extent.height / 2))
     }
 
-    static func icon(_ symbol: String, at center: CGPoint, size: CGFloat, color: NSColor) {
+    static func icon(_ symbol: String, at center: CGPoint, size: CGFloat, color: NSColor? = nil) {
         let config = NSImage.SymbolConfiguration(pointSize: size, weight: .medium)
-            .applying(.init(paletteColors: [color]))
+            .applying(.init(paletteColors: [color ?? foreground]))
         guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(config) else { return }
         image.draw(at: CGPoint(x: center.x - image.size.width / 2, y: center.y - image.size.height / 2),
@@ -74,13 +78,14 @@ enum Ink {
 }
 
 @MainActor
-final class BallView: PressSurface {
+final class EdgeHandle: PressSurface {
+    var edge: DockEdge = .right { didSet { if oldValue != edge { needsDisplay = true } } }
     var onDown: ((CGPoint, TimeInterval) -> Void)?
     var onMove: ((CGPoint, TimeInterval) -> Void)?
     var onUp: ((CGPoint, TimeInterval) -> Void)?
     var onCancel: (() -> Void)?
     var onTap: (() -> Void)?
-    var menuOpen = false { didSet { if oldValue != menuOpen { needsDisplay = true } } }
+    var menuOpen = false { didSet { if oldValue != menuOpen { animatePress() } } }
     var dragging = false { didSet { if oldValue != dragging { animatePress() } } }
     var pressed = false { didSet { if oldValue != pressed { animatePress() } } }
     private var pressure: CGFloat = 0
@@ -90,7 +95,7 @@ final class BallView: PressSurface {
 
     private func animatePress() {
         animation?.cancel()
-        let target: CGFloat = dragging ? 0.28 : pressed ? 1 : 0
+        let target: CGFloat = dragging ? 1 : pressed ? 0.75 : menuOpen ? 0.4 : 0
         needsDisplay = true
         guard window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
               pressure != target else { pressure = target; return }
@@ -115,7 +120,7 @@ final class BallView: PressSurface {
     }
 
     func contains(_ local: CGPoint) -> Bool {
-        hypot(local.x - bounds.midX, local.y - bounds.midY) <= bounds.width / 2
+        bounds.contains(local)
     }
 
     override func pressBegan(at point: CGPoint, time: TimeInterval) {
@@ -141,37 +146,33 @@ final class BallView: PressSurface {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let center = bounds.center
-        let r = (min(bounds.width, bounds.height) / 2 - 1) * (1 - 0.065 * pressure)
-        let frame = Ink.dot(center, radius: r)
-        let sea = NSColor(srgbRed: 0.06, green: 0.65, blue: 0.65, alpha: 1)
-        let night = NSColor(srgbRed: 0.04, green: 0.075, blue: 0.12, alpha: 1)
-        let sky = NSColor(srgbRed: 0.50, green: 0.73, blue: 1, alpha: 1)
-        let pearl = NSColor(srgbRed: 0.87, green: 1, blue: 0.98, alpha: 1)
-        NSGradient(colors: [pearl, sea, night, sky])?.draw(in: frame, angle: -57)
-        (dragging ? Ink.mint : NSColor.white.withAlphaComponent(0.56)).setStroke()
-        frame.lineWidth = dragging ? 2 : 0.7
-        frame.stroke()
+        // 在几乎透明的条带上保留完整的触控区域.
+        NSColor(white: 0.5, alpha: 2 / 255).setFill()
+        bounds.fill()
+        let base = min(6.5, max(5, bounds.width / 6))
+        let width = base + pressure
+        let inset = bounds.width * 0.22 + 3 * pressure
+        let x = edge == .left ? bounds.minX + inset : bounds.maxX - inset
+        let length = bounds.height - 16 + 6 * pressure
+        let rect = CGRect(x: x - width / 2, y: bounds.midY - length / 2, width: width, height: length)
+        let line = NSBezierPath(roundedRect: rect, xRadius: width / 2, yRadius: width / 2)
 
-        let shell = Ink.dot(center, radius: r * 0.92)
-        NSGradient(colors: [night, Ink.graphite, sea.withAlphaComponent(0.52)])?
-            .draw(in: shell, relativeCenterPosition: CGPoint(x: -0.18, y: 0.34))
-        let inner = Ink.dot(center, radius: r * 0.82)
-        NSGradient(colors: [night, Ink.graphite, night])?.draw(in: inner, angle: -55)
-        NSColor.white.withAlphaComponent(0.20).setStroke()
-        inner.lineWidth = 0.7
-        inner.stroke()
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowOffset = CGSize(width: 0, height: -0.8)
+        shadow.shadowBlurRadius = 3 + pressure
+        shadow.shadowColor = Ink.foreground.withAlphaComponent(0.45)
+        shadow.set()
+        NSColor.white.withAlphaComponent(0.61 + pressure * 0.20).setFill()
+        line.fill()
+        NSGraphicsContext.restoreGraphicsState()
 
-        let radius = r * 0.61
-        let sphere = Ink.dot(center, radius: radius)
-        NSGradient(colors: [.white, pearl, Ink.mint, sea, sky])?
-            .draw(in: sphere, relativeCenterPosition: CGPoint(x: -0.30, y: 0.40))
-        pearl.withAlphaComponent(0.80).setStroke()
-        sphere.lineWidth = 0.8
-        sphere.stroke()
-        if menuOpen {
-            Ink.icon("xmark", at: center, size: r * 0.54, color: night)
-        }
+        let rim = NSColor.white.withAlphaComponent(0.85)
+        let pearl = NSColor(srgbRed: 0.88, green: 0.91, blue: 0.96, alpha: 0.36)
+        NSGradient(colors: [rim, pearl, .white.withAlphaComponent(0.45)])?.draw(in: line, angle: 0)
+        Ink.foreground.withAlphaComponent(0.25 + pressure * 0.08).setStroke()
+        line.lineWidth = 0.7
+        line.stroke()
     }
 }
 
@@ -182,55 +183,5 @@ final class HintView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         Ink.surface(bounds, radius: 15)
         Ink.label(message, at: bounds.center, size: 13, maxWidth: bounds.width - 24)
-    }
-}
-
-@MainActor
-final class EdgeHandle: PressSurface {
-    var edge: DockEdge = .right { didSet { needsDisplay = true } }
-    var onReveal: ((CGFloat) -> Void)?
-    private var origin: CGPoint?
-    private var pull: CGFloat = 0 { didSet { needsDisplay = true } }
-
-    override func pressBegan(at point: CGPoint, time: TimeInterval) {
-        guard origin == nil else { return }
-        origin = point
-        pull = 0
-    }
-
-    override func pressMoved(at point: CGPoint, time: TimeInterval) {
-        guard let origin else { return }
-        pull = edge.distance(from: origin, to: point)
-    }
-
-    override func pressEnded(at point: CGPoint, time: TimeInterval) {
-        guard let origin else { return }
-        let distance = edge.distance(from: origin, to: point)
-        pressCancelled()
-        if distance >= 22 { onReveal?(distance) }
-    }
-
-    override func pressCancelled() {
-        origin = nil
-        pull = 0
-    }
-
-    override func accessibilityPerformPress() -> Bool {
-        guard let onReveal else { return false }
-        onReveal(60)
-        return true
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let distance = 6 + min(pull * 0.36, 12)
-        let x = edge == .left ? distance : bounds.width - distance
-        let length = min(bounds.height, origin == nil ? 64 : 80)
-        let rect = CGRect(x: x - 2.5, y: bounds.midY - length / 2, width: 5, height: length)
-        let line = NSBezierPath(roundedRect: rect, xRadius: 2.5, yRadius: 2.5)
-        Ink.graphite.withAlphaComponent(0.65).setStroke()
-        line.lineWidth = 2
-        line.stroke()
-        let sky = NSColor(srgbRed: 0.36, green: 0.71, blue: 1, alpha: 1)
-        NSGradient(starting: origin == nil ? sky : .white, ending: Ink.mint)?.draw(in: line, angle: 90)
     }
 }

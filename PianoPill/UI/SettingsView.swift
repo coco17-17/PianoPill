@@ -62,25 +62,24 @@ struct SettingsView: View {
             Picker(L10n.text("界面语言", "Interface language"), selection: languageChoice) {
                 ForEach(L10n.Language.allCases) { item in Text(item.title).tag(item) }
             }
-            Picker(L10n.text("悬浮球尺寸", "Ball size"), selection: $preferences.size) {
-                ForEach(PillSize.allCases, id: \.self) { size in Text(size.title).tag(size) }
+            Picker(L10n.text("侧边条尺寸", "Handle size"), selection: $preferences.size) {
+                ForEach(HandleSize.allCases, id: \.self) { size in Text(size.title).tag(size) }
             }.pickerStyle(.segmented)
-            LabeledContent(L10n.text("悬浮球位置", "Position")) {
+            LabeledContent(L10n.text("侧边条位置", "Handle position")) {
                 Button(L10n.text("恢复默认位置", "Reset Position"), action: onReset)
             }
             Toggle(L10n.text("点入文本框时自动显示键盘", "Show keyboard in text fields"), isOn: $preferences.autoKeyboard)
             if preferences.autoKeyboard && !diagnostics.axTrusted {
                 Button(L10n.text("设置自动弹出权限", "Set Up Automatic Keyboard Access")) { onAccess(.focus) }
             }
-            Toggle(L10n.text("贴边自动隐藏悬浮球", "Hide the ball at screen edges"), isOn: $preferences.edgeHiding)
             Toggle(L10n.text("分体键盘", "Split keyboard"), isOn: $preferences.split)
         }
         Section(L10n.text("操作方法", "Controls")) {
-            Label(L10n.text("轻点悬浮球显示快捷键, 选择打开键盘. 点键盘顶栏的麦克风进行语音输入.",
-                            "Tap the ball for shortcuts, choose Open Keyboard, then tap the mic for voice input."),
+            Label(L10n.text("轻点或轻滑侧边条打开快捷菜单. 选择键盘后, 可点顶栏的麦克风进行语音输入.",
+                            "Tap or lightly swipe the handle for shortcuts. Open the keyboard and tap the mic for voice input."),
                   systemImage: "keyboard")
-            Label(L10n.text("直接拖动悬浮球或长按后拖动, 在左侧或右侧边缘松手可隐藏. 按住细线向屏幕内滑动即可拉回.",
-                            "Drag the ball, with or without a pause. Release at either side to hide it. Swipe the line inward to bring it back."),
+            Label(L10n.text("长按侧边条再拖动, 松手时会贴到最近的左侧或右侧边缘.",
+                            "Hold to reposition the handle. Release to dock at the nearest left or right edge."),
                   systemImage: "hand.draw")
             Label(L10n.text("按住空格滑动可移动光标. Shift、Control、Option 和 Command 可组合, 作用于下一个键.",
                             "Slide on Space to move the caret. Combine Shift, Control, Option and Command for the next key."),

@@ -9,18 +9,19 @@ struct ClipboardHistoryView: View {
     private enum CopyResult: Equatable { case copied(UUID), failed }
 
     @State private var copyResult: CopyResult?
-    private let mint = Color(nsColor: Ink.mint)
-    private let graphite = Color(nsColor: Ink.graphite)
+    private let accent = Color(nsColor: Ink.accent)
+    private let soft = Color(nsColor: Ink.soft)
+    private let warning = Color(red: 0.66, green: 0.24, blue: 0.04)
 
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
-                Image(systemName: "list.clipboard").foregroundStyle(mint)
+                Image(systemName: "list.clipboard").foregroundStyle(accent)
                 Text(L10n.text("剪贴板历史", "Clipboard History")).fontWeight(.semibold)
                 Spacer(minLength: 0)
                 if history.isEnabled {
                     Text("\(history.entries.count) / \(ClipboardHistory.maxItems)")
-                        .font(.system(size: 13).monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.system(size: 13).monospacedDigit()).foregroundStyle(soft)
                 }
                 Button {
                     copyResult = nil
@@ -28,7 +29,7 @@ struct ClipboardHistoryView: View {
                 } label: {
                     Image(systemName: "xmark").font(.system(size: 14, weight: .semibold))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
-                        .background(Circle().fill(.white.opacity(0.09)).padding(4))
+                        .background(Circle().fill(soft.opacity(0.09)).padding(4))
                 }
                 .accessibilityLabel(L10n.text("关闭面板", "Close Panel"))
             }
@@ -41,13 +42,20 @@ struct ClipboardHistoryView: View {
         }
         .buttonStyle(.plain)
         .font(.system(size: 14))
-        .foregroundStyle(.white)
+        .foregroundStyle(Color(nsColor: Ink.foreground))
         .padding(16)
         .frame(width: Self.size.width, height: Self.size.height)
-        .background(LinearGradient(colors: [Color(white: 0.18), graphite], startPoint: .top, endPoint: .bottom))
+        .background(LinearGradient(colors: [Color(nsColor: Ink.surfaceTop), Color(nsColor: Ink.surfaceBottom)],
+                                   startPoint: .top, endPoint: .bottom))
         .clipShape(RoundedRectangle(cornerRadius: 23))
-        .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(.white.opacity(0.2)))
-        .environment(\.colorScheme, .dark)
+        .overlay {
+            ZStack {
+                RoundedRectangle(cornerRadius: 23).strokeBorder(soft.opacity(0.22))
+                RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.88)).padding(1)
+            }
+            .allowsHitTesting(false)
+        }
+        .environment(\.colorScheme, .light)
     }
 
     private var introduction: some View {
@@ -70,16 +78,16 @@ struct ClipboardHistoryView: View {
             Spacer(minLength: 0)
             Button { history.start() } label: {
                 Text(L10n.text("开启剪贴板历史", "Turn On Clipboard History"))
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(graphite)
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(mint, in: RoundedRectangle(cornerRadius: 14))
+                    .background(accent, in: RoundedRectangle(cornerRadius: 14))
             }
         }
     }
 
     private func detail(_ symbol: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(mint).frame(width: 24)
+            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(accent).frame(width: 24)
             Text(text).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 6)
@@ -92,22 +100,22 @@ struct ClipboardHistoryView: View {
                     "读取已暂停. 请在系统设置中允许 PianoPill 从其他 App 粘贴, 再点重试.",
                     "Reading paused. Allow PianoPill to paste from other apps in System Settings, then retry."
                 ))
-                .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(warning).fixedSize(horizontal: false, vertical: true)
                 Button { history.start() } label: {
-                    Text(L10n.text("重试", "Retry")).fontWeight(.semibold).foregroundStyle(mint)
+                    Text(L10n.text("重试", "Retry")).fontWeight(.semibold).foregroundStyle(accent)
                         .frame(width: 72, height: 44)
-                        .background(mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                        .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
                 }
             }
             .font(.system(size: 13))
         }
         if history.entries.isEmpty {
             VStack(spacing: 10) {
-                Image(systemName: "doc.on.clipboard").font(.system(size: 30)).foregroundStyle(mint)
+                Image(systemName: "doc.on.clipboard").font(.system(size: 30)).foregroundStyle(accent)
                 Text(L10n.text("暂无历史记录", "No history yet")).fontWeight(.medium)
                 if !history.isBlocked {
                     Text(L10n.text("新复制的普通文本会显示在这里.", "New plain text copies will appear here."))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(soft)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -128,7 +136,7 @@ struct ClipboardHistoryView: View {
             } label: {
                 Label(L10n.text("清空历史", "Clear History"), systemImage: "trash")
                     .frame(maxWidth: .infinity, minHeight: 46)
-                    .background(.white.opacity(0.085), in: RoundedRectangle(cornerRadius: 13))
+                    .background(soft.opacity(0.09), in: RoundedRectangle(cornerRadius: 13))
             }
             .disabled(history.entries.isEmpty)
             Button {
@@ -136,8 +144,8 @@ struct ClipboardHistoryView: View {
                 history.stop()
             } label: {
                 Label(L10n.text("停用并清空", "Stop & Clear"), systemImage: "stop.circle")
-                    .foregroundStyle(.orange).frame(maxWidth: .infinity, minHeight: 46)
-                    .background(.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 13))
+                    .foregroundStyle(warning).frame(maxWidth: .infinity, minHeight: 46)
+                    .background(warning.opacity(0.09), in: RoundedRectangle(cornerRadius: 13))
             }
         }
         .fontWeight(.medium)
@@ -147,13 +155,13 @@ struct ClipboardHistoryView: View {
         Group {
             switch copyResult {
             case .copied:
-                Text(L10n.text("已复制到剪贴板", "Copied to clipboard")).foregroundStyle(mint)
+                Text(L10n.text("已复制到剪贴板", "Copied to clipboard")).foregroundStyle(accent)
             case .failed:
                 Text(L10n.text("写入剪贴板失败, 点按条目重试.", "Can't write to clipboard. Tap an item to retry."))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(warning)
             case nil:
                 Text(L10n.text("点按条目复制, 不会自动粘贴.", "Tap to copy. Paste manually."))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(soft)
             }
         }
         .font(.system(size: 13)).frame(maxWidth: .infinity, alignment: .leading)
@@ -171,7 +179,7 @@ struct ClipboardHistoryView: View {
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: copyResult == .copied(entry.id) ? "checkmark.circle.fill" : "doc.on.doc")
-                        .foregroundStyle(mint).frame(width: 18)
+                        .foregroundStyle(accent).frame(width: 18)
                     Text(verbatim: entry.text.trimmingCharacters(in: .whitespacesAndNewlines))
                         .lineLimit(2).multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -184,11 +192,12 @@ struct ClipboardHistoryView: View {
                 copyResult = nil
                 history.remove(entry)
             } label: {
-                Image(systemName: "trash").foregroundStyle(.secondary)
+                Image(systemName: "trash").foregroundStyle(soft)
                     .frame(width: 48, height: 59).contentShape(Rectangle())
             }
             .accessibilityLabel(L10n.text("删除这条记录", "Delete Item"))
         }
-        .background(.white.opacity(0.085), in: RoundedRectangle(cornerRadius: 13))
+        .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 13))
+        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(soft.opacity(0.15)).allowsHitTesting(false))
     }
 }

@@ -161,26 +161,26 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertTrue(sink.events.isEmpty)
     }
 
-    func testBallAndShortcutsStayOnScreenAcrossDisplays() {
+    func testHandleAndShortcutsStayOnScreenAcrossDisplays() {
         let landscape = CGRect(x: -1600, y: 90, width: 1600, height: 900)
         let portrait = CGRect(x: 0, y: 20, width: 1000, height: 1550)
         let displays = [landscape, portrait].map { DisplayArea(frame: $0, visible: $0) }
         XCTAssertEqual(displays.nearest(to: CGPoint(x: -10, y: 1450))?.frame, portrait)
-        XCTAssertEqual(PillSize.allCases.map(\.size), [
-            CGSize(width: 44, height: 44), CGSize(width: 54, height: 54), CGSize(width: 66, height: 66)
-        ])
         for area in displays {
-            for size in PillSize.allCases {
-                let ball = BallView(frame: CGRect(origin: .zero, size: size.size))
-                XCTAssertTrue(ball.contains(ball.bounds.center))
-                XCTAssertFalse(ball.contains(.zero))
-                for x in [area.visible.minX, area.visible.midX, area.visible.maxX] {
-                    for y in [area.visible.minY, area.visible.midY, area.visible.maxY] {
-                        let frame = area.pill(size: size.size, at: CGPoint(x: x, y: y))
+            for size in HandleSize.allCases {
+                let view = EdgeHandle(frame: CGRect(origin: .zero, size: size.size))
+                XCTAssertTrue(view.contains(view.bounds.center))
+                XCTAssertTrue(view.contains(.zero))
+                XCTAssertFalse(view.contains(CGPoint(x: -1, y: 1)))
+                for edge: DockEdge in [.left, .right] {
+                    for y in [area.visible.minY - 20, area.visible.midY, area.visible.maxY + 20] {
+                        let frame = area.edgeHandle(on: edge, y: y, size: size.size)
                         let menu = area.shortcuts(size: ShortcutView.size, nextTo: frame, avoiding: [])
-                        let safe = area.visible.insetBy(dx: 6, dy: 6)
-                        XCTAssertTrue(safe.contains(frame))
-                        XCTAssertTrue(safe.contains(menu))
+                        XCTAssertEqual(area.nearestEdge(to: frame.center), edge)
+                        XCTAssertTrue(area.visible.contains(frame))
+                        XCTAssertEqual(edge == .left ? frame.minX : frame.maxX,
+                                       edge == .left ? area.visible.minX : area.visible.maxX)
+                        XCTAssertTrue(area.visible.insetBy(dx: 6, dy: 6).contains(menu))
                         XCTAssertFalse(menu.intersects(frame))
                     }
                 }
@@ -200,12 +200,12 @@ final class KeyboardInputTests: XCTestCase {
         return (controller, settings, provider)
     }
 
-    private func tapBall(_ controller: OverlayController) throws {
-        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
-        let point = controller.pillPanel.frame.center
-        ball.pressBegan(at: point, time: 0)
-        ball.pressEnded(at: point, time: 0.1)
-        ball.pressEnded(at: point, time: 0.2)
+    private func tapHandle(_ controller: OverlayController) throws {
+        let handle = try XCTUnwrap(controller.edgePanel.contentView as? EdgeHandle)
+        let point = controller.edgePanel.frame.center
+        handle.pressBegan(at: point, time: 0)
+        handle.pressEnded(at: point, time: 0.1)
+        handle.pressEnded(at: point, time: 0.2)
     }
 
     private func choose(_ action: PillAction, in controller: OverlayController) throws {
@@ -218,15 +218,15 @@ final class KeyboardInputTests: XCTestCase {
         menu.pressEnded(at: point, time: 1.2)
     }
 
-    func testDefaultIsOneBallAndTapTogglesTheShortcutMenuWithoutTyping() throws {
+    func testDefaultIsOneHandleAndTapTogglesTheShortcutMenuWithoutTyping() throws {
         let sink = RecordingSink()
         sink.canPost = false
         let (controller, _, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
-        XCTAssertTrue(controller.pillPanel.isVisible)
+        XCTAssertTrue(controller.edgePanel.isVisible)
         XCTAssertFalse(controller.shortcutPanel.isVisible)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
-        try tapBall(controller)
+        try tapHandle(controller)
         XCTAssertTrue(controller.shortcutPanel.isVisible)
         XCTAssertFalse(controller.shortcutPanel.canBecomeKey)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
@@ -238,13 +238,13 @@ final class KeyboardInputTests: XCTestCase {
             XCTAssertTrue(rect.width >= 44 && rect.height >= 44)
             XCTAssertFalse(rects.dropFirst(index + 1).contains(where: rect.intersects))
         }
-        try tapBall(controller)
+        try tapHandle(controller)
         XCTAssertFalse(controller.shortcutPanel.isVisible)
-        try tapBall(controller)
+        try tapHandle(controller)
         try choose(.keyboard, in: controller)
         XCTAssertFalse(controller.shortcutPanel.isVisible)
         XCTAssertEqual(controller.keyboard.panels.count, 1)
-        try tapBall(controller)
+        try tapHandle(controller)
         try choose(.keyboard, in: controller)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         XCTAssertTrue(sink.events.isEmpty)
@@ -256,7 +256,7 @@ final class KeyboardInputTests: XCTestCase {
         sink.canPost = false
         let (controller, _, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
-        try tapBall(controller)
+        try tapHandle(controller)
         try choose(.clipboard, in: controller)
         let panel = try XCTUnwrap(controller.historyPanel)
         XCTAssertTrue(panel.isVisible)
@@ -265,10 +265,10 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         XCTAssertFalse(controller.history.isEnabled)
         XCTAssertTrue(controller.history.entries.isEmpty)
-        try tapBall(controller)
+        try tapHandle(controller)
         XCTAssertNil(controller.historyPanel)
         XCTAssertFalse(panel.isVisible)
-        try tapBall(controller)
+        try tapHandle(controller)
         try choose(.clipboard, in: controller)
         controller.cancel()
         XCTAssertNil(controller.historyPanel)
@@ -284,7 +284,7 @@ final class KeyboardInputTests: XCTestCase {
         defer { controller.hide() }
         var requested = [AccessKind]()
         controller.onAccessRequired = { requested.append($0) }
-        try tapBall(controller)
+        try tapHandle(controller)
         try choose(.keyboard, in: controller)
         XCTAssertTrue(requested.isEmpty)
         let panel = try XCTUnwrap(controller.keyboard.panels[.whole])
@@ -299,7 +299,7 @@ final class KeyboardInputTests: XCTestCase {
         }
         try tap(.key(CGKeyCode(kVK_ANSI_A)))
         try tap(.voice)
-        try tapBall(controller)
+        try tapHandle(controller)
         try choose(.copy, in: controller)
         XCTAssertEqual(requested, [.keyboard, .dictation, .keyboard])
         sink.canPost = true
@@ -310,211 +310,139 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertEqual(sink.codes, [kVK_ANSI_B, kVK_ANSI_B])
     }
 
-    func testBallLongPressDragSavesPositionAndCancellationRollsBack() throws {
+    func testTapAndLightSwipesOpenTheMenuWithoutMovingTheHandle() throws {
         let sink = RecordingSink()
         let (controller, prefs, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
-        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
-        let origin = controller.pillPanel.frame.center
-        let destination = CGPoint(x: origin.x - 120, y: origin.y + 36)
-        ball.pressBegan(at: origin, time: 0)
-        ball.pressEnded(at: origin, time: 0.6)
-        XCTAssertFalse(controller.shortcutPanel.isVisible)
-        ball.pressBegan(at: origin, time: 1)
-        ball.pressMoved(at: destination, time: 1.5)
-        XCTAssertTrue(ball.dragging)
-        ball.pressEnded(at: destination, time: 1.7)
-        XCTAssertFalse(ball.dragging)
-        XCTAssertEqual(prefs.center, destination)
-        XCTAssertFalse(controller.shortcutPanel.isVisible)
-        controller.hide()
-        controller.show()
-        XCTAssertEqual(controller.pillPanel.frame.center, destination)
-        ball.pressBegan(at: destination, time: 2)
-        ball.pressMoved(at: origin, time: 2.6)
-        ball.pressCancelled()
-        XCTAssertEqual(controller.pillPanel.frame.center, destination)
-        XCTAssertEqual(prefs.center, destination)
-        XCTAssertTrue(sink.events.isEmpty)
-    }
-
-    func testBothScreenEdgesHideOnReleaseAndOnlyAnInwardSwipeCanReveal() throws {
-        let sink = RecordingSink()
-        let (controller, settings, _) = try makeOverlay(sink: sink)
-        defer { controller.hide() }
-        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
         let handle = try XCTUnwrap(controller.edgePanel.contentView as? EdgeHandle)
-        let screen = try XCTUnwrap(DisplayArea.screens.nearest(to: controller.pillPanel.frame.center))
-        XCTAssertTrue(settings.edgeHiding)
-        for edge: DockEdge in [.right, .left] {
-            let center = controller.pillPanel.frame.center
-            let destination = CGPoint(x: edge == .left ? screen.visible.minX + 2 : screen.visible.maxX - 2, y: center.y)
-            ball.pressBegan(at: center, time: 0)
-            ball.pressMoved(at: destination, time: 0.52)
-            XCTAssertTrue(controller.pillPanel.isVisible)
-            ball.pressEnded(at: destination, time: 0.65)
-            XCTAssertEqual(settings.dockedEdge, edge)
-            XCTAssertTrue(controller.edgePanel.isVisible)
-            XCTAssertFalse(controller.pillPanel.isVisible)
-            XCTAssertFalse(controller.shortcutPanel.isVisible)
-            XCTAssertFalse(controller.edgePanel.canBecomeKey)
-            XCTAssertTrue(screen.visible.contains(controller.edgePanel.frame))
-            XCTAssertGreaterThanOrEqual(handle.bounds.height, 64)
-            controller.hide()
-            XCTAssertFalse(controller.edgePanel.isVisible)
-            controller.show()
-            XCTAssertFalse(controller.pillPanel.isVisible)
-            let start = controller.edgePanel.frame.center
-            for (dx, dy) in [(0.0, 0.0), (-60.0, 0.0), (21.0, 0.0), (30.0, 60.0)] {
-                handle.pressBegan(at: start, time: 1)
-                handle.pressEnded(at: CGPoint(x: start.x + dx * edge.inward, y: start.y + dy), time: 1.1)
-                XCTAssertTrue(controller.edgePanel.isVisible)
-            }
-            let inward = CGPoint(x: start.x + 45 * edge.inward, y: start.y)
-            handle.pressBegan(at: start, time: 2)
-            handle.pressMoved(at: inward, time: 2.1)
-            handle.pressCancelled()
-            handle.pressEnded(at: inward, time: 2.2)
-            XCTAssertTrue(controller.edgePanel.isVisible)
-            handle.pressBegan(at: start, time: 3)
-            handle.pressEnded(at: inward, time: 3.1)
-            XCTAssertNil(settings.dockedEdge)
-            XCTAssertNil(screen.dockingEdge(for: controller.pillPanel.frame))
-            XCTAssertFalse(controller.edgePanel.isVisible)
-            XCTAssertTrue(controller.pillPanel.isVisible)
-            try tapBall(controller)
-            XCTAssertTrue(controller.shortcutPanel.isVisible)
-            try tapBall(controller)
-        }
-        XCTAssertTrue(sink.events.isEmpty)
-    }
-
-    func testEdgePreferenceAndResetRecoverTheBallWhileDocked() throws {
-        let sink = RecordingSink()
-        let (controller, settings, _) = try makeOverlay(sink: sink)
-        defer { controller.hide() }
-        settings.dockedEdge = .left
-        controller.relayout()
-        XCTAssertTrue(controller.edgePanel.isVisible)
-        settings.edgeHiding = false
-        XCTAssertNil(settings.dockedEdge)
-        XCTAssertTrue(controller.pillPanel.isVisible)
-        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
-        let point = controller.pillPanel.frame.center
-        ball.pressBegan(at: point, time: 0)
-        ball.pressEnded(at: point, time: 1)
-        XCTAssertTrue(controller.pillPanel.isVisible)
-        settings.edgeHiding = true
-        settings.dockedEdge = .right
-        controller.relayout()
-        controller.reset()
-        XCTAssertNil(settings.dockedEdge)
-        XCTAssertFalse(controller.edgePanel.isVisible)
-        XCTAssertTrue(controller.pillPanel.isVisible)
-        XCTAssertTrue(sink.events.isEmpty)
-    }
-
-    func testEdgeGeometryHandlesNegativeDisplaysAndBothCorners() {
-        let rect = CGRect(x: -1100, y: -200, width: 900, height: 600)
-        let area = DisplayArea(frame: rect, visible: rect.insetBy(dx: 12, dy: 25))
         for edge: DockEdge in [.left, .right] {
-            for y in [rect.minY, rect.midY, rect.maxY] {
-                let handle = area.edgeHandle(on: edge, y: y)
-                XCTAssertTrue(area.visible.contains(handle))
-                XCTAssertEqual(edge == .left ? handle.minX : handle.maxX,
-                               edge == .left ? area.visible.minX : area.visible.maxX)
+            prefs.dockedEdge = edge
+            controller.relayout()
+            let frame = controller.edgePanel.frame
+            let start = frame.center
+            for offset in [0.0, 4, 12, 58] {
+                let end = CGPoint(x: start.x + (edge == .left ? offset : -offset), y: start.y + 3)
+                handle.pressBegan(at: start, time: 0)
+                handle.pressMoved(at: end, time: 0.1)
+                XCTAssertFalse(handle.dragging)
+                handle.pressEnded(at: end, time: 0.22)
+                handle.pressEnded(at: end, time: 0.23)
+                XCTAssertTrue(controller.shortcutPanel.isVisible)
+                XCTAssertTrue(handle.menuOpen)
+                XCTAssertFalse(controller.shortcutPanel.frame.intersects(frame))
+                XCTAssertEqual(controller.edgePanel.frame, frame)
+                XCTAssertEqual(prefs.dockedEdge, edge)
+                try tapHandle(controller)
+                XCTAssertFalse(controller.shortcutPanel.isVisible)
             }
         }
-        XCTAssertNil(area.dockingEdge(for: area.pill(size: PillSize.medium.size, at: nil)))
-    }
-
-    func testDirectDragFollowsBeforeTheHoldDelayAndNeverOpensTheMenu() throws {
-        let sink = RecordingSink()
-        let (controller, settings, _) = try makeOverlay(sink: sink)
-        defer { controller.hide() }
-        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
-        let origin = controller.pillPanel.frame.center
-        let threshold = CGPoint(x: origin.x - 8, y: origin.y)
-        let far = CGPoint(x: origin.x - 100, y: origin.y + 80)
-        for point in [threshold, far] {
-            ball.pressBegan(at: origin, time: 0)
-            ball.pressMoved(at: point, time: 0.08)
-            XCTAssertTrue(ball.dragging)
-            XCTAssertEqual(controller.pillPanel.frame.center, point)
-            ball.pressMoved(at: origin, time: 0.12)
-            ball.pressEnded(at: origin, time: 0.15)
-            XCTAssertFalse(controller.shortcutPanel.isVisible)
-            XCTAssertEqual(settings.center, origin)
-        }
-        ball.pressBegan(at: origin, time: 1)
-        ball.pressMoved(at: threshold, time: 1.1)
-        ball.pressMoved(at: far, time: 1.6)
-        ball.pressEnded(at: far, time: 1.7)
-        XCTAssertFalse(ball.dragging)
-        XCTAssertEqual(controller.pillPanel.frame.center, far)
-        XCTAssertEqual(settings.center, far)
-        ball.pressBegan(at: far, time: 2)
-        ball.pressEnded(at: origin, time: 2.2)
-        XCTAssertEqual(settings.center, origin)
-        XCTAssertFalse(controller.shortcutPanel.isVisible)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         XCTAssertTrue(sink.events.isEmpty)
     }
 
-    func testBallAvoidsTheKeyboardOnlyAfterTheFingerLifts() throws {
+    func testLongPressMovesBetweenEdgesAndSavesHeightOnRelease() throws {
         let sink = RecordingSink()
-        let (controller, settings, _) = try makeOverlay(sink: sink)
+        let (controller, prefs, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
-        controller.showKeyboard()
-        let frame = try XCTUnwrap(controller.keyboard.panels[.whole]?.frame)
-        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
-        let origin = controller.pillPanel.frame.center
-        ball.pressBegan(at: origin, time: 0)
-        ball.pressMoved(at: frame.center, time: 0.1)
-        XCTAssertEqual(controller.pillPanel.frame.midX, frame.midX, accuracy: 1)
-        XCTAssertEqual(controller.pillPanel.frame.midY, frame.midY, accuracy: 1)
-        ball.pressEnded(at: frame.center, time: 0.15)
-        XCTAssertFalse(controller.pillPanel.frame.intersects(frame))
-        controller.closeKeyboard()
-        XCTAssertEqual(controller.pillPanel.frame.center, settings.center)
-        XCTAssertEqual(controller.pillPanel.frame.midY, frame.midY, accuracy: 1)
+        let handle = try XCTUnwrap(controller.edgePanel.contentView as? EdgeHandle)
+        let area = try XCTUnwrap(DisplayArea.screens.nearest(to: controller.edgePanel.frame.center))
+        XCTAssertEqual(prefs.dockedEdge, .right)
+        for edge: DockEdge in [.left, .right] {
+            let start = controller.edgePanel.frame.center
+            let sign: CGFloat = edge == .left ? -1 : 1
+            let destination = CGPoint(x: area.visible.midX + sign * 70, y: start.y + sign * 56)
+            handle.pressBegan(at: start, time: 0)
+            handle.pressMoved(at: CGPoint(x: start.x, y: start.y + 9), time: 0.18)
+            handle.pressMoved(at: destination, time: 0.5)
+            XCTAssertTrue(handle.dragging)
+            XCTAssertEqual(controller.edgePanel.frame.midX, destination.x, accuracy: 1)
+            XCTAssertEqual(controller.edgePanel.frame.midY, destination.y, accuracy: 1)
+            XCTAssertEqual(prefs.center, start)
+            handle.pressEnded(at: destination, time: 0.65)
+            let expected = area.edgeHandle(on: edge, y: destination.y, size: prefs.size.size)
+            XCTAssertEqual(prefs.dockedEdge, edge)
+            XCTAssertEqual(controller.edgePanel.frame, expected)
+            XCTAssertEqual(prefs.center, expected.center)
+            XCTAssertFalse(controller.shortcutPanel.isVisible)
+            XCTAssertFalse(handle.dragging)
+            controller.hide()
+            XCTAssertFalse(controller.edgePanel.isVisible)
+            controller.show()
+            XCTAssertEqual(controller.edgePanel.frame, expected)
+        }
         XCTAssertTrue(sink.events.isEmpty)
     }
 
-    func testBallTapThresholdAndCancellation() throws {
+    func testCancelledDragAndStationaryHoldDoNotMoveOrShowShortcuts() throws {
         let sink = RecordingSink()
         let (controller, settings, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
-        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
-        let origin = controller.pillPanel.frame.center
-        let slight = CGPoint(x: origin.x - 7, y: origin.y)
-        ball.pressBegan(at: origin, time: 0)
-        ball.pressMoved(at: slight, time: 0.4)
-        ball.pressEnded(at: slight, time: 0.499)
+        let handle = try XCTUnwrap(controller.edgePanel.contentView as? EdgeHandle)
+        let origin = controller.edgePanel.frame.center
+        handle.pressBegan(at: origin, time: 0)
+        handle.pressEnded(at: origin, time: 0.6)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
+        for duration in [0.1, 0.65] {
+            let point = CGPoint(x: origin.x - 160, y: origin.y - 95)
+            handle.pressBegan(at: origin, time: 1)
+            handle.pressMoved(at: point, time: 1 + duration)
+            handle.pressCancelled()
+            handle.pressEnded(at: point, time: 1.9)
+            XCTAssertEqual(controller.edgePanel.frame.center, origin)
+            XCTAssertEqual(settings.center, origin)
+            XCTAssertFalse(controller.shortcutPanel.isVisible)
+            XCTAssertFalse(handle.dragging)
+        }
+        XCTAssertTrue(sink.events.isEmpty)
+    }
+
+    func testResizingRestoringAndAccessibilityPressAlwaysUseTheSameHandle() throws {
+        let sink = RecordingSink()
+        let (controller, settings, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        let handle = try XCTUnwrap(controller.edgePanel.contentView as? EdgeHandle)
+        let area = try XCTUnwrap(DisplayArea.screens.nearest(to: controller.edgePanel.frame.center))
+        settings.dockedEdge = .left
+        for size in HandleSize.allCases {
+            settings.size = size
+            XCTAssertEqual(controller.edgePanel.frame.size, size.size)
+            XCTAssertEqual(controller.edgePanel.frame.minX, area.visible.minX)
+        }
+        controller.reset()
+        XCTAssertEqual(settings.dockedEdge, .right)
+        XCTAssertEqual(controller.edgePanel.frame.maxX, area.visible.maxX)
+        XCTAssertTrue(handle.accessibilityPerformPress())
         XCTAssertTrue(controller.shortcutPanel.isVisible)
-        try tapBall(controller)
-        ball.pressBegan(at: origin, time: 1)
-        ball.pressEnded(at: origin, time: 1.5)
-        XCTAssertFalse(controller.shortcutPanel.isVisible)
-        XCTAssertEqual(settings.center, origin)
-        ball.pressBegan(at: origin, time: 2)
-        ball.pressCancelled()
-        ball.pressEnded(at: origin, time: 2.2)
-        XCTAssertFalse(controller.shortcutPanel.isVisible)
-        let destination = CGPoint(x: origin.x - 8, y: origin.y)
-        ball.pressBegan(at: origin, time: 3)
-        ball.pressMoved(at: destination, time: 3.5)
-        ball.pressEnded(at: destination, time: 3.6)
-        XCTAssertEqual(settings.center, destination)
+        XCTAssertTrue(handle.accessibilityPerformPress())
         XCTAssertFalse(controller.shortcutPanel.isVisible)
         XCTAssertTrue(sink.events.isEmpty)
+    }
+
+    func testHandleOnlyAvoidsKeyboardAfterDragEnds() throws {
+        let (controller, prefs, _) = try makeOverlay(sink: RecordingSink())
+        defer { controller.hide() }
+        prefs.split = true
+        controller.showKeyboard()
+        let panel = try XCTUnwrap(controller.keyboard.panels[.left])
+        let handle = try XCTUnwrap(controller.edgePanel.contentView as? EdgeHandle)
+        let start = controller.edgePanel.frame.center
+        let end = panel.frame.center
+        handle.pressBegan(at: start, time: 0)
+        handle.pressMoved(at: end, time: 0.55)
+        XCTAssertTrue(controller.edgePanel.frame.intersects(panel.frame))
+        handle.pressEnded(at: end, time: 0.6)
+        XCTAssertEqual(prefs.dockedEdge, .left)
+        XCTAssertFalse(controller.edgePanel.frame.intersects(panel.frame))
+        controller.closeKeyboard()
+        XCTAssertEqual(controller.edgePanel.frame.center, prefs.center)
+        XCTAssertEqual(controller.edgePanel.frame.midY, end.y, accuracy: 1)
     }
 
     func testShortcutTapCancelsOnSlideOutAndFocusLoss() throws {
         let sink = RecordingSink()
         let (controller, _, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
-        try tapBall(controller)
+        try tapHandle(controller)
         let panel = controller.shortcutPanel
         let menu = try XCTUnwrap(panel.contentView as? ShortcutView)
         let point = panel.convertPoint(toScreen: menu.frame(for: .paste).center)
@@ -525,12 +453,12 @@ final class KeyboardInputTests: XCTestCase {
         try choose(.copy, in: controller)
         XCTAssertEqual(sink.codes, [kVK_ANSI_C, kVK_ANSI_C])
         XCTAssertFalse(panel.isVisible)
-        try tapBall(controller)
+        try tapHandle(controller)
         sink.pid = 201
         try choose(.paste, in: controller)
         XCTAssertEqual(sink.events.count, 2)
         XCTAssertFalse(panel.isVisible)
-        try tapBall(controller)
+        try tapHandle(controller)
         controller.cancel()
         XCTAssertFalse(panel.isVisible)
     }
@@ -541,7 +469,7 @@ final class KeyboardInputTests: XCTestCase {
         defer { controller.hide() }
         settings.voiceMode = .hold
         settings.voiceBinding = VoiceBinding(keyCode: CGKeyCode(kVK_RightOption), flags: [])
-        try tapBall(controller)
+        try tapHandle(controller)
         XCTAssertTrue(sink.events.isEmpty)
         try choose(.keyboard, in: controller)
         let panel = try XCTUnwrap(controller.keyboard.panels[.whole])
@@ -568,7 +496,7 @@ final class KeyboardInputTests: XCTestCase {
         let (controller, _, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
         for action: PillAction in [.selectAll, .copy, .lineEnd, .paste, .undo] {
-            try tapBall(controller)
+            try tapHandle(controller)
             try choose(action, in: controller)
             XCTAssertFalse(controller.shortcutPanel.isVisible)
         }
@@ -632,22 +560,22 @@ final class KeyboardInputTests: XCTestCase {
         controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         sink.axTrusted = true
-        try tapBall(controller)
+        try tapHandle(controller)
         controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.shortcutPanel.isVisible)
         try choose(.clipboard, in: controller)
         controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.historyPanel?.isVisible == true)
         controller.cancel()
-        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
-        ball.pressBegan(at: controller.pillPanel.frame.center, time: 0)
+        let handle = try XCTUnwrap(controller.edgePanel.contentView as? EdgeHandle)
+        handle.pressBegan(at: controller.edgePanel.frame.center, time: 0)
         controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
-        ball.pressCancelled()
+        handle.pressCancelled()
         controller.hide()
         controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
-        XCTAssertFalse(controller.pillPanel.isVisible)
+        XCTAssertFalse(controller.edgePanel.isVisible)
         XCTAssertTrue(sink.events.isEmpty)
     }
 
@@ -655,7 +583,7 @@ final class KeyboardInputTests: XCTestCase {
         let sink = RecordingSink()
         let (controller, settings, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
-        let area = try XCTUnwrap(DisplayArea.screens.nearest(to: controller.pillPanel.frame.center))
+        let area = try XCTUnwrap(DisplayArea.screens.nearest(to: controller.edgePanel.frame.center))
         settings.center = CGPoint(x: area.visible.minX + 4, y: area.visible.minY + 4)
         settings.dockedEdge = .left
         settings.split = true
@@ -663,7 +591,6 @@ final class KeyboardInputTests: XCTestCase {
         let initialFrame = controller.edgePanel.frame
         controller.inputFocusChanged(.editor)
         XCTAssertTrue(controller.edgePanel.isVisible)
-        XCTAssertFalse(controller.pillPanel.isVisible)
         let panel = try XCTUnwrap(controller.keyboard.panels[.left])
         XCTAssertFalse(controller.edgePanel.frame.intersects(panel.frame))
         controller.closeKeyboard()
@@ -691,13 +618,13 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertTrue(sink.codes.isEmpty)
     }
 
-    func testBallToKeyboardToSystemInputWithNoExternalEvents() throws {
+    func testHandleToKeyboardToSystemInputWithNoExternalEvents() throws {
         let sink = RecordingSink()
         let (controller, _, provider) = try makeOverlay(sink: sink)
         defer { controller.hide() }
-        XCTAssertFalse(controller.pillPanel.canBecomeKey)
-        XCTAssertFalse(controller.pillPanel.canBecomeMain)
-        try tapBall(controller)
+        XCTAssertFalse(controller.edgePanel.canBecomeKey)
+        XCTAssertFalse(controller.edgePanel.canBecomeMain)
+        try tapHandle(controller)
         try choose(.keyboard, in: controller)
         let panel = try XCTUnwrap(controller.keyboard.panels[.whole])
         XCTAssertFalse(panel.canBecomeKey)
@@ -728,12 +655,12 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertTrue(controller.keyboard.panels.values.allSatisfy { !$0.canBecomeKey })
         controller.closeKeyboard()
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
-        XCTAssertTrue(controller.pillPanel.isVisible)
+        XCTAssertTrue(controller.edgePanel.isVisible)
         XCTAssertFalse(controller.shortcutPanel.isVisible)
         controller.showKeyboard()
         XCTAssertEqual(Set(controller.keyboard.panels.keys), [.left, .right])
         controller.hide()
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
-        XCTAssertFalse(controller.pillPanel.isVisible)
+        XCTAssertFalse(controller.edgePanel.isVisible)
     }
 }
