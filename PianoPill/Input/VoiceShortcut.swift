@@ -35,9 +35,10 @@ enum VoiceModifiers {
     }
 }
 
-enum DictationResult { case pressed, unavailable, unconfirmed, invalidated, accessDenied }
+enum DictationResult { case pressed, stopped, unavailable, unconfirmed, invalidated, accessDenied }
 
 struct DictationMenu {
+    private enum MenuError: Error { case denied, unavailable }
     private let deadline = ContinuousClock.now.advanced(by: .seconds(1))
 
     static func isEdit(_ title: String) -> Bool {
@@ -45,8 +46,15 @@ struct DictationMenu {
     }
 
     static func isDictation(_ title: String) -> Bool {
-        ["start dictation", "stop dictation", "开始听写", "停止听写", "啟動聽寫", "開始聽寫",
-         "停止聽寫", "音声入力を開始", "音声入力を停止"].contains(normalized(title))
+        active(for: title) != nil
+    }
+
+    static func active(for title: String) -> Bool? {
+        switch normalized(title) {
+        case "start dictation", "开始听写", "啟動聽寫", "開始聽寫", "音声入力を開始": false
+        case "stop dictation", "停止听写", "停止聽寫", "音声入力を停止": true
+        default: nil
+        }
     }
 
     private static func normalized(_ value: String) -> String {
@@ -54,36 +62,62 @@ struct DictationMenu {
             .lowercased()
     }
 
-    func start(pid: pid_t, authorize: @MainActor @Sendable () -> Bool) async -> DictationResult {
+    func active(pid: pid_t) async -> Bool? {
+        guard let choice = try? command(pid: pid), !Task.isCancelled, ContinuousClock.now < deadline else { return nil }
+        return choice.active
+    }
+
+    func start(pid: pid_t, stopping: Bool, authorize: @MainActor @Sendable () -> Bool) async -> DictationResult {
         do {
-            return try await perform(pid: pid, authorize: authorize)
-        } catch {
+            guard let choice = try command(pid: pid) else { return .unavailable }
+            guard !Task.isCancelled, await authorize(), !Task.isCancelled else { return .invalidated }
+            // 等待授权检查时听写可能已结束, 取消时绝不点击开始项.
+            guard let active = try state(of: choice.item), !Task.isCancelled,
+                  ContinuousClock.now < deadline else { return .unavailable }
+            if stopping && !active { return .stopped }
+            guard active == choice.active else { return .unconfirmed }
+            // AX 超时也可能已生效. 不补发快捷键, 避免重复切换听写状态.
+            switch AXUIElementPerformAction(choice.item, kAXPressAction as CFString) {
+            case .success: return active ? .stopped : .pressed
+            case .apiDisabled: return .accessDenied
+            case .cannotComplete: return .unconfirmed
+            default: return .unavailable
+            }
+        } catch MenuError.denied {
             return .accessDenied
+        } catch {
+            return .unavailable
         }
     }
 
-    private enum MenuError: Error { case denied }
-
-    private func perform(pid: pid_t, authorize: @MainActor @Sendable () -> Bool) async throws -> DictationResult {
+    private func command(pid: pid_t) throws -> (item: AXUIElement, active: Bool)? {
         let app = AXUIElementCreateApplication(pid)
-        guard let bar = try read(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID(),
-              let edit = try children(bar as! AXUIElement).first(where: {
-                  try Self.isEdit(title($0)) && role($0) == kAXMenuBarItemRole
-              }), let menu = try children(edit).first(where: { try role($0) == kAXMenuRole }) else { return .unavailable }
-        let choices = try children(menu).filter {
-            try Self.isDictation(title($0)) && role($0) == kAXMenuItemRole &&
-                read($0, kAXEnabledAttribute) as? Bool == true && read($0, kAXHiddenAttribute) as? Bool != true
+        guard let bar = try read(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() else { return nil }
+        let edits = try children(bar as! AXUIElement).filter {
+            try Self.isEdit(title($0)) && role($0) == kAXMenuBarItemRole && !hidden($0)
         }
-        guard choices.count == 1, let item = choices.first else { return .unavailable }
-        guard !Task.isCancelled, await authorize(), !Task.isCancelled else { return .invalidated }
-        guard ContinuousClock.now < deadline else { return .unavailable }
-        // AX 超时也可能已生效. 不补发快捷键, 避免重复切换听写状态.
-        switch AXUIElementPerformAction(item, kAXPressAction as CFString) {
-        case .success: return .pressed
-        case .apiDisabled: return .accessDenied
-        case .cannotComplete: return .unconfirmed
-        default: return .unavailable
+        guard edits.count == 1, let edit = edits.first,
+              let menu = try children(edit).first(where: { try role($0) == kAXMenuRole }) else { return nil }
+        // 折叠菜单可能不提供可见子项. 此时仍逐项检查隐藏和启用状态.
+        let visible = try read(menu, kAXVisibleChildrenAttribute) as? [AXUIElement] ?? []
+        let items = visible.isEmpty ? try children(menu) : visible
+        var choice: (item: AXUIElement, active: Bool)?
+        for item in items {
+            guard let active = try state(of: item) else { continue }
+            guard choice == nil else { return nil }
+            choice = (item, active)
         }
+        return choice
+    }
+
+    private func state(of item: AXUIElement) throws -> Bool? {
+        guard let active = try Self.active(for: title(item)), try role(item) == kAXMenuItemRole,
+              try !hidden(item), try read(item, kAXEnabledAttribute) as? Bool == true else { return nil }
+        return active
+    }
+
+    private func hidden(_ element: AXUIElement) throws -> Bool {
+        try read(element, kAXHiddenAttribute) as? Bool == true
     }
 
     private func title(_ element: AXUIElement) throws -> String {
@@ -99,13 +133,16 @@ struct DictationMenu {
     }
 
     private func read(_ element: AXUIElement, _ attribute: String) throws -> CFTypeRef? {
-        guard !Task.isCancelled, ContinuousClock.now < deadline else { return nil }
+        guard !Task.isCancelled, ContinuousClock.now < deadline else { throw MenuError.unavailable }
         let timeout = AXUIElementSetMessagingTimeout(element, 0.15)
         if timeout == .apiDisabled { throw MenuError.denied }
-        guard timeout == .success else { return nil }
+        guard timeout == .success else { throw MenuError.unavailable }
         var value: CFTypeRef?
-        let result = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
-        if result == .apiDisabled { throw MenuError.denied }
-        return result == .success ? value : nil
+        switch AXUIElementCopyAttributeValue(element, attribute as CFString, &value) {
+        case .success: return value
+        case .noValue, .attributeUnsupported: return nil
+        case .apiDisabled: throw MenuError.denied
+        default: throw MenuError.unavailable
+        }
     }
 }

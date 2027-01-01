@@ -3,6 +3,8 @@ import Carbon.HIToolbox
 
 @MainActor
 final class ActionDispatcher {
+    enum DictationState { case idle, starting, listening, stopping }
+
     enum Failure {
         case hint(String)
         case access(AccessKind)
@@ -24,6 +26,7 @@ final class ActionDispatcher {
     struct Session: Equatable {
         let id = UUID()
         fileprivate let target: EventTarget?
+        fileprivate let stopOnly: Bool
     }
 
     private let sink: EventSink
@@ -38,15 +41,23 @@ final class ActionDispatcher {
     private var releases: [CGEvent] = []
     private var pendingDictation: Session?
     private var voiceTask: Task<Void, Never>?
+    private(set) var dictationState: DictationState = .idle {
+        didSet { if oldValue != dictationState { onDictationChange?() } }
+    }
+    var onDictationChange: (() -> Void)?
 
     init(sink: EventSink, onFailure: @escaping (Failure) -> Void) {
         self.sink = sink
         self.onFailure = onFailure
     }
 
-    func begin() -> Session {
-        cancelAll()
-        let session = Session(target: sink.frontmost)
+    deinit { voiceTask?.cancel() }
+
+    func begin(preservingDictation: Bool = false) -> Session {
+        let target = sink.frontmost
+        let stopOnly = preservingDictation && pendingDictation != nil && pendingDictation?.target == target
+        if !stopOnly { cancelAll() }
+        let session = Session(target: target, stopOnly: stopOnly)
         active = session
         return session
     }
@@ -65,7 +76,12 @@ final class ActionDispatcher {
     }
 
     func end(_ session: Session) {
-        if active == session { cancelAll() }
+        guard active == session else { return }
+        if pendingDictation != nil {
+            active = nil
+        } else {
+            cancelAll()
+        }
     }
 
     func cancelAll() {
@@ -75,6 +91,7 @@ final class ActionDispatcher {
         voiceTask?.cancel()
         voiceTask = nil
         releaseKeys()
+        dictationState = .idle
     }
 
     func perform(_ action: PillAction, in session: Session) {
@@ -129,31 +146,56 @@ final class ActionDispatcher {
         guard let target = session.target, target == sink.frontmost else { return fail(Self.targetHint) }
         guard sink.axTrusted else { return fail(.access(.dictation)) }
         active = nil
+        guard dictationState != .stopping else { return false }
+        let stopping = session.stopOnly
+        voiceTask?.cancel()
         pendingDictation = session
+        dictationState = stopping ? .stopping : .starting
         voiceTask = Task { [weak self, sink] in
             guard !Task.isCancelled else { return }
-            let result = await sink.startDictation(pid: target.pid) { [weak self] in
+            let result = await sink.startDictation(pid: target.pid, stopping: stopping) { [weak self] in
                 self?.pendingDictation == session && sink.axTrusted && sink.frontmost == target
             }
-            guard !Task.isCancelled, let self, pendingDictation == session else { return }
-            pendingDictation = nil
-            voiceTask = nil
+            guard !Task.isCancelled, self?.pendingDictation == session else { return }
             switch result {
-            case .pressed:
-                break
+            case .pressed, .stopped:
+                var confirming = true
+                let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .milliseconds(confirming ? 140 : 500)) } catch { return }
+                    guard self?.pendingDictation == session else { return }
+                    guard sink.frontmost == target, sink.axTrusted else { self?.cancelAll(); return }
+                    let listening = await sink.dictationActive(pid: target.pid)
+                    guard !Task.isCancelled, self?.pendingDictation == session else { return }
+                    guard sink.frontmost == target, sink.axTrusted else { self?.cancelAll(); return }
+                    // 只回读菜单, 不重发动作. 菜单标题可能晚于 AXPress 更新.
+                    if confirming, listening != (result == .pressed), ContinuousClock.now < deadline { continue }
+                    guard listening == true else {
+                        self?.finishDictation()
+                        return
+                    }
+                    confirming = false
+                    self?.dictationState = .listening
+                }
             case .invalidated:
-                fail(sink.frontmost != target || sink.axTrusted ? Self.targetHint : .access(.dictation))
+                self?.fail(sink.frontmost != target || sink.axTrusted ? Self.targetHint : .access(.dictation))
             case .accessDenied:
-                fail(sink.frontmost == target ? .access(.dictation) : Self.targetHint)
+                self?.fail(sink.frontmost == target ? .access(.dictation) : Self.targetHint)
             case .unavailable:
-                fail(.hint(L10n.text("请点入文本框, 检查系统听写或改用已设置的快捷键.",
+                self?.fail(.hint(L10n.text("请点入文本框, 检查系统听写或改用已设置的快捷键.",
                                     "Focus a text field. Check Dictation settings or use your configured shortcut.")))
             case .unconfirmed:
-                fail(.hint(L10n.text("听写请求未确认, 请先检查当前应用的听写状态.",
+                self?.fail(.hint(L10n.text("听写请求未确认, 请先检查当前应用的听写状态.",
                                     "No confirmation. Check the Dictation status in the active app.")))
             }
         }
         return true
+    }
+
+    private func finishDictation() {
+        pendingDictation = nil
+        voiceTask = nil
+        dictationState = .idle
     }
 
     private var physicalFlags: CGEventFlags {

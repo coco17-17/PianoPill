@@ -122,8 +122,8 @@ struct SettingsView: View {
                 ForEach(VoiceMode.allCases, id: \.self) { mode in Text(mode.title).tag(mode) }
             }
             if preferences.voiceMode == .dictation {
-                Text(L10n.text("点入目标文本框, 再点麦克风. PianoPill 会使用前台应用的编辑菜单来操作系统听写. 请先在系统设置 > 键盘中启用听写.",
-                               "Focus a text field, then tap the mic. PianoPill uses Dictation in the active app's Edit menu. Turn on Dictation in System Settings > Keyboard first."))
+                Text(L10n.text("先在系统设置 > 键盘中启用听写. 点入文本框再点麦克风. 琥珀色表示等待确认, 绿色声波表示编辑菜单已切换到停止听写. 再点一次可停止.",
+                               "Enable Dictation in System Settings > Keyboard. Focus a text field and tap the mic. Amber means waiting. Green waves appear when Edit shows Stop Dictation. Tap again to stop."))
                 if !diagnostics.axTrusted {
                     Button(L10n.text("听写授权向导", "Dictation Access Guide")) { onAccess(.dictation) }
                 }

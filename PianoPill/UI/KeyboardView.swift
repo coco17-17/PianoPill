@@ -17,25 +17,82 @@ final class KeyboardView: PressSurface {
     private var control = false
     private var option = false
     private var command = false
-    private var speaking = false
+    private enum VoiceState {
+        case idle, pending, active
+
+        var title: String {
+            switch self {
+            case .idle: L10n.text("语音", "Voice")
+            case .pending: L10n.text("等待中", "Waiting")
+            case .active: L10n.text("停止", "Stop")
+            }
+        }
+    }
+
+    private var voice = VoiceState.idle
+    private var voiceTitle = VoiceState.idle.title
+    private var light: CGFloat = 0
+    private var pressure: CGFloat = 0
+    private var voiceTime: TimeInterval = 0
+    private var voiceTask: Task<Void, Never>?
+    private var reduceMotion = false
     private var pressed: KeyboardLayout.Cell?
     private var highlighted = false
-    private var keys: KeyboardLayout { KeyboardLayout(part: part, bounds: bounds) }
+    private var cached: (bounds: CGRect, layout: KeyboardLayout)?
+    private var keys: KeyboardLayout {
+        if let cached, cached.bounds == bounds { return cached.layout }
+        let layout = KeyboardLayout(part: part, bounds: bounds)
+        cached = (bounds, layout)
+        return layout
+    }
 
     init(part: KeyboardPart, frame: CGRect) {
         self.part = part
         super.init(frame: frame)
     }
 
+    deinit { voiceTask?.cancel() }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard part != .right else { return }
+        let occlusion = NSWindow.didChangeOcclusionStateNotification
+        let motion = NSWorkspace.accessibilityDisplayOptionsDidChangeNotification
+        let workspace = NSWorkspace.shared.notificationCenter
+        NotificationCenter.default.removeObserver(self, name: occlusion, object: nil)
+        workspace.removeObserver(self, name: motion, object: nil)
+        if let window {
+            let selector = #selector(voiceEnvironmentChanged(_:))
+            NotificationCenter.default.addObserver(self, selector: selector, name: occlusion, object: window)
+            workspace.addObserver(self, selector: selector, name: motion, object: nil)
+        }
+        updateVoice()
+    }
+
+    override func viewDidHide() {
+        super.viewDidHide()
+        updateVoice()
+    }
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        updateVoice()
+    }
+
     func update(sourceName: String, chinese: Bool?, shift: Bool, command: Bool, speaking: Bool,
-                control: Bool = false, option: Bool = false) {
+                control: Bool = false, option: Bool = false, pending: Bool = false) {
         self.sourceName = sourceName
         self.chinese = chinese
         self.shift = shift
         self.control = control
         self.option = option
         self.command = command
-        self.speaking = speaking
+        let state: VoiceState = pending ? .pending : (speaking ? .active : .idle)
+        voiceTitle = state.title
+        if state != voice {
+            voice = state
+            updateVoice()
+        }
         setAccessibilityLabel(L10n.text("屏幕键盘", "On-screen keyboard") + " " + sourceName)
         needsDisplay = true
     }
@@ -55,6 +112,7 @@ final class KeyboardView: PressSurface {
         guard pressed == nil, let local = localPoint(point), let cell = keys.cell(at: local) else { return }
         pressed = cell
         highlighted = true
+        if cell.key == .voice { updateVoice() }
         setNeedsDisplay(cell.rect)
         onDown?(cell.key, point, time)
     }
@@ -65,6 +123,7 @@ final class KeyboardView: PressSurface {
             localPoint(point).map { pressed.rect.contains($0) } == true
         if highlighted && !inside {
             highlighted = false
+            if pressed.key == .voice { updateVoice() }
             setNeedsDisplay(pressed.rect)
         }
         onDragged?(pressed.key, point, time)
@@ -83,9 +142,11 @@ final class KeyboardView: PressSurface {
     }
 
     func cancelPress() {
-        if let pressed { setNeedsDisplay(pressed.rect) }
-        pressed = nil
+        guard let pressed else { return }
+        self.pressed = nil
         highlighted = false
+        if pressed.key == .voice { updateVoice() }
+        setNeedsDisplay(pressed.rect)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -94,7 +155,8 @@ final class KeyboardView: PressSurface {
             let down = highlighted && pressed?.rect == cell.rect
             switch cell.key {
             case .handle: drawHandle(cell.rect, down: down)
-            case .language, .voice, .split, .close: drawControl(cell, down: down)
+            case .voice: drawVoice(in: cell.rect)
+            case .language, .split, .close: drawControl(cell, down: down)
             default: drawKey(cell, down: down)
             }
         }
@@ -130,10 +192,6 @@ final class KeyboardView: PressSurface {
             symbol = "globe"
             title = chinese.map { $0 ? "中" : "EN" } ?? ""
             color = Ink.mint
-        case .voice:
-            symbol = speaking ? "waveform" : "mic.fill"
-            title = L10n.text("语音", "Voice")
-            color = speaking ? .systemOrange : Ink.mint
         case .split:
             symbol = part == .whole ? "rectangle.split.2x1" : "rectangle"
             title = part == .whole ? L10n.text("分体", "Split") : L10n.text("合并", "Merge")
@@ -143,16 +201,10 @@ final class KeyboardView: PressSurface {
             title = ""
             color = .white
         }
-        let mic = cell.key == .voice
         let button = NSBezierPath(roundedRect: rect, xRadius: rect.height * 0.3, yRadius: rect.height * 0.3)
-        if mic {
-            (down ? NSColor.white : color).setFill()
-        } else {
-            color.withAlphaComponent(down ? 0.27 : 0.09).setFill()
-        }
+        color.withAlphaComponent(down ? 0.27 : 0.09).setFill()
         button.fill()
-        symbolLabel(symbol, title: title, in: rect, color: mic ? Ink.graphite : color,
-                    preferTitle: cell.key == .language)
+        symbolLabel(symbol, title: title, in: rect, color: color, preferTitle: cell.key == .language)
     }
 
     private func drawKey(_ cell: KeyboardLayout.Cell, down: Bool) {
@@ -258,5 +310,125 @@ final class KeyboardView: PressSurface {
         }
         Ink.icon(symbol, at: CGPoint(x: rect.midX - width / 2 - 4, y: rect.midY), size: size, color: color)
         Ink.label(title, at: CGPoint(x: rect.midX + size / 2 + 4, y: rect.midY), size: textSize, color: color)
+    }
+}
+
+private extension KeyboardView {
+    var voiceDown: Bool { highlighted && pressed?.key == .voice }
+
+    @objc func voiceEnvironmentChanged(_ notification: Notification) {
+        updateVoice()
+    }
+
+    func updateVoice() {
+        guard part != .right else { return }
+        voiceTask?.cancel()
+        voiceTask = nil
+        invalidateVoice()
+        reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        guard !reduceMotion, !isHiddenOrHasHiddenAncestor, let window,
+              window.isVisible, window.occlusionState.contains(.visible) else {
+            voiceTime = 0
+            light = voice == .active ? 1 : 0
+            pressure = voiceDown ? 1 : 0
+            return
+        }
+        if voice == .pending { light = 0 }
+        guard voice != .idle || voiceDown || light > 0 || pressure > 0 else { return }
+        voiceTask = Task { [weak self] in
+            var last = ProcessInfo.processInfo.systemUptime - 0.008
+            while !Task.isCancelled {
+                let now = ProcessInfo.processInfo.systemUptime
+                guard let delay = self?.advanceVoice(by: now - last) else { return }
+                last = now
+                try? await Task.sleep(for: delay)
+            }
+        }
+    }
+
+    func invalidateVoice() {
+        if let button = keys.cells.first(where: { $0.key == .voice }) {
+            setNeedsDisplay(button.rect)
+        }
+    }
+
+    func advanceVoice(by elapsed: TimeInterval) -> Duration? {
+        func ease(_ value: CGFloat, toward target: CGFloat, rate: CGFloat) -> CGFloat {
+            let next = target + (value - target) * exp(-elapsed * rate)
+            return abs(next - target) < 0.005 ? target : next
+        }
+        let active: CGFloat = voice == .active ? 1 : 0
+        let down: CGFloat = voiceDown ? 1 : 0
+        pressure = ease(pressure, toward: down, rate: voiceDown ? 48 : 30)
+        light = ease(light, toward: active, rate: voice == .active ? 24 : 32)
+        voiceTime += elapsed
+        invalidateVoice()
+        if light != active || pressure != down { return .milliseconds(16) }
+        if voice != .idle { return .milliseconds(33) }
+        voiceTask = nil
+        return nil
+    }
+
+    func drawVoice(in rect: CGRect) {
+        let depth = reduceMotion ? 0 : pressure
+        let face = rect.insetBy(dx: rect.width * 0.035 * depth, dy: 1.4 * depth).offsetBy(dx: 0, dy: -depth)
+        let button = NSBezierPath(roundedRect: face, xRadius: face.height * 0.3, yRadius: face.height * 0.3)
+        let amber = NSColor(srgbRed: 1, green: 0.78, blue: 0.42, alpha: 1)
+        let idle = NSColor(srgbRed: 0.225, green: 0.24, blue: 0.27, alpha: 1)
+        let base = voice == .pending ? amber.withAlphaComponent(0.13)
+            : idle.blended(withFraction: light, of: Ink.mint) ?? idle
+        base.setFill()
+        button.fill()
+        if pressure > 0 {
+            NSColor.white.withAlphaComponent(pressure * 0.14).setFill()
+            button.fill()
+        }
+        let color: NSColor = voice == .pending ? amber : (light > 0.35 ? Ink.graphite : .white)
+        let compact = rect.width < 80
+        let size = min(compact ? 14 : 18, rect.height * 0.46, rect.width * 0.42)
+        let textSize = min(compact ? 12 : 14, rect.height * 0.38)
+        let font = NSFont.systemFont(ofSize: textSize, weight: .semibold)
+        let width = (voiceTitle as NSString).size(withAttributes: [.font: font]).width
+        let gap: CGFloat = compact ? 5 : 7
+        let showTitle = size + width + gap + 11 <= rect.width
+        let stop = voice == .active && !showTitle
+        let shift = showTitle ? (width + gap) / 2 : (stop ? size * 0.35 : 0)
+        let icon = CGPoint(x: face.midX - shift, y: face.midY)
+        switch voice {
+        case .idle:
+            Ink.icon("mic.fill", at: icon, size: size * (1 - light * 0.25), color: color)
+        case .pending:
+            let arc = NSBezierPath()
+            let angle = 90 - voiceTime.truncatingRemainder(dividingBy: 1) * 360
+            arc.appendArc(withCenter: icon, radius: size * 0.41, startAngle: angle, endAngle: angle + 264)
+            arc.lineWidth = min(2.3, size * 0.14)
+            arc.lineCapStyle = .round
+            color.setStroke()
+            arc.stroke()
+        case .active:
+            drawWave(at: icon, size: stop ? size * 0.8 : size, color: color)
+        }
+        if showTitle {
+            let center = CGPoint(x: face.midX + (size + gap) / 2, y: face.midY)
+            Ink.label(voiceTitle, at: center, size: textSize, color: color, weight: .semibold)
+        } else if stop {
+            let square = CGRect(x: face.midX + size * 0.24, y: face.midY - size * 0.25,
+                                width: size * 0.5, height: size * 0.5)
+            color.setFill()
+            NSBezierPath(roundedRect: square, xRadius: 1.5, yRadius: 1.5).fill()
+        }
+    }
+
+    func drawWave(at center: CGPoint, size: CGFloat, color: NSColor) {
+        color.setFill()
+        let width = size * 0.13
+        for i in -2...2 {
+            let offset = CGFloat(i)
+            let energy = 0.7 + 0.21 * sin(voiceTime * 9 + offset * 1.6) + 0.09 * cos(voiceTime * 14 - offset)
+            let height = max(width, size * (1 - abs(offset) * 0.18) * energy * (0.4 + 0.6 * light))
+            let bar = CGRect(x: center.x + offset * size * 0.22 - width / 2, y: center.y - height / 2,
+                             width: width, height: height)
+            NSBezierPath(roundedRect: bar, xRadius: width / 2, yRadius: width / 2).fill()
+        }
     }
 }

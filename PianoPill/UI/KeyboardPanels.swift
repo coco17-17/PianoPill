@@ -80,7 +80,7 @@ final class KeyboardPanels {
                         shift: input.modifiers.contains(.maskShift),
                         command: input.modifiers.contains(.maskCommand), speaking: input.speaking,
                         control: input.modifiers.contains(.maskControl),
-                        option: input.modifiers.contains(.maskAlternate))
+                        option: input.modifiers.contains(.maskAlternate), pending: input.pendingVoice)
         }
     }
 

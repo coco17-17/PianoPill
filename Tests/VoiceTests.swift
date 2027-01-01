@@ -148,6 +148,68 @@ final class VoiceTests: XCTestCase {
         for title in ["开始朗读", "听写设置", "Stop Speaking", "Start Dictation Settings"] {
             XCTAssertFalse(DictationMenu.isDictation(title))
         }
+        for title in ["开始听写…", "Start Dictation...", "啟動聽寫", "音声入力を開始"] {
+            XCTAssertEqual(DictationMenu.active(for: title), false)
+        }
+        for title in ["停止听写", "stop Dictation ", "停止聽寫", "音声入力を停止"] {
+            XCTAssertEqual(DictationMenu.active(for: title), true)
+        }
+        XCTAssertNil(DictationMenu.active(for: "Start Speaking"))
+    }
+
+    func testLightWaitsForTheMenuThenFollowsAnExternalStop() async {
+        let sink = RecordingSink()
+        var readings = [false, true, false]
+        sink.isListening = { readings.isEmpty ? nil : readings.removeFirst() }
+        let dispatcher = sink.makeDispatcher()
+        let finished = expectation(description: "系统结束听写后熄灭")
+        var states = [ActionDispatcher.DictationState]()
+        dispatcher.onDictationChange = { [weak dispatcher] in
+            guard let state = dispatcher?.dictationState else { return }
+            states.append(state)
+            if state == .idle { finished.fulfill() }
+        }
+        XCTAssertTrue(dispatcher.startDictation(in: dispatcher.begin()))
+        XCTAssertEqual(dispatcher.dictationState, .starting)
+        await fulfillment(of: [finished], timeout: 3)
+        XCTAssertEqual(states, [.starting, .listening, .idle])
+        XCTAssertEqual(sink.stopRequests, [false])
+        XCTAssertFalse(dispatcher.targets(100))
+        XCTAssertTrue(sink.events.isEmpty)
+    }
+
+    func testLostTrustOrFocusDuringConfirmationCannotLightTheMic() async {
+        for lostFocus in [true, false] {
+            let sink = RecordingSink()
+            let dispatcher = sink.makeDispatcher()
+            let cancelled = expectation(description: "目标或授权已改变")
+            sink.isListening = { [weak sink] in
+                if lostFocus { sink?.pid = 201 } else { sink?.axTrusted = false }
+                return true
+            }
+            dispatcher.onDictationChange = { [weak dispatcher] in
+                if dispatcher?.dictationState == .idle { cancelled.fulfill() }
+                if dispatcher?.dictationState == .listening { XCTFail("Unexpected microphone light") }
+            }
+            XCTAssertTrue(dispatcher.startDictation(in: dispatcher.begin()))
+            await fulfillment(of: [cancelled], timeout: 2)
+            XCTAssertEqual(sink.stopRequests, [false])
+            XCTAssertTrue(sink.events.isEmpty)
+        }
+    }
+
+    func testUnknownDictationStatusDoesNotProduceALightOrRetry() async {
+        let sink = RecordingSink()
+        let dispatcher = sink.makeDispatcher()
+        let finished = expectation(description: "无法确认听写")
+        dispatcher.onDictationChange = { [weak dispatcher] in
+            if dispatcher?.dictationState == .idle { finished.fulfill() }
+            if dispatcher?.dictationState == .listening { XCTFail("Unexpected microphone light") }
+        }
+        XCTAssertTrue(dispatcher.startDictation(in: dispatcher.begin()))
+        await fulfillment(of: [finished], timeout: 4)
+        XCTAssertEqual(sink.stopRequests, [false])
+        XCTAssertTrue(sink.events.isEmpty)
     }
 
     func testDictationCommitsOnceAndDoesNotRequireKeyPostingPermission() async {

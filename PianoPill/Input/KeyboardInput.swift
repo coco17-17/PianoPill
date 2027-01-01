@@ -17,7 +17,9 @@ final class KeyboardInput {
     private var press: Press?
     private var repeatTask: Task<Void, Never>?
     private(set) var modifiers: CGEventFlags = []
-    private(set) var speaking = false
+    private var holdingVoice = false
+    var speaking: Bool { holdingVoice || dispatcher.dictationState == .listening }
+    var pendingVoice: Bool { dispatcher.dictationState == .starting || dispatcher.dictationState == .stopping }
     var onRefresh: (() -> Void)?
     var onClose: (() -> Void)?
     var onSelect: (() -> Void)?
@@ -26,11 +28,12 @@ final class KeyboardInput {
     init(dispatcher: ActionDispatcher, preferences: Preferences) {
         self.dispatcher = dispatcher
         self.preferences = preferences
+        dispatcher.onDictationChange = { [weak self] in self?.onRefresh?() }
     }
 
     func begin(_ key: KeyboardKey, at point: CGPoint, time: TimeInterval) {
         if press != nil { cancel() }
-        let session = dispatcher.begin()
+        let session = dispatcher.begin(preservingDictation: key == .voice && preferences.voiceMode == .dictation)
         press = Press(session: session, key: key, startTime: time, anchor: point)
         if key == .backspace, modifiers.isEmpty {
             repeatTask = Task { [weak self] in
@@ -43,7 +46,7 @@ final class KeyboardInput {
                 } catch { return }
             }
         } else if key == .voice, preferences.voiceMode == .hold {
-            speaking = triggerShortcut(hold: true, session: session)
+            holdingVoice = triggerShortcut(hold: true, session: session)
             onRefresh?()
         }
     }
@@ -62,7 +65,7 @@ final class KeyboardInput {
     func move(to point: CGPoint, time: TimeInterval, inside: Bool) {
         guard var current = press else { return }
         if current.key != .space {
-            if !inside { cancel() }
+            if !inside { end(inside: false) }
             return
         }
         guard time >= current.startTime + 0.340 else { return }
@@ -88,7 +91,7 @@ final class KeyboardInput {
         press = nil
         repeatTask?.cancel()
         repeatTask = nil
-        speaking = false
+        holdingVoice = false
         defer {
             dispatcher.end(current.session)
             onRefresh?()
@@ -128,7 +131,7 @@ final class KeyboardInput {
         press = nil
         dispatcher.cancelAll()
         modifiers = []
-        speaking = false
+        holdingVoice = false
         onRefresh?()
     }
 

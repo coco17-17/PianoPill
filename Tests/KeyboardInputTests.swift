@@ -123,6 +123,44 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertEqual(Preferences(defaults: store).voiceBinding, VoiceBinding())
     }
 
+    func testVoiceButtonLightsAfterConfirmationAndSecondTapOnlyStops() async throws {
+        let sink = RecordingSink()
+        var active = true
+        sink.isListening = { active }
+        let input = KeyboardInput(dispatcher: sink.makeDispatcher(), preferences: Preferences(defaults: try defaults()))
+        let started = expectation(description: "语音按钮已点亮")
+        let stopped = expectation(description: "语音按钮已熄灭")
+        input.onRefresh = { [weak input] in
+            if input?.speaking == true { started.fulfill() }
+        }
+        input.begin(.voice, at: .zero, time: 0)
+        XCTAssertFalse(input.speaking)
+        input.end(inside: true)
+        XCTAssertFalse(input.speaking)
+        XCTAssertTrue(input.pendingVoice)
+        await fulfillment(of: [started], timeout: 2)
+        input.onRefresh = nil
+        XCTAssertTrue(input.speaking)
+        XCTAssertFalse(input.pendingVoice)
+        input.begin(.voice, at: .zero, time: 1)
+        input.move(to: .zero, time: 1.05, inside: false)
+        input.end(inside: true)
+        XCTAssertTrue(input.speaking)
+        XCTAssertEqual(sink.stopRequests, [false])
+        input.begin(.voice, at: .zero, time: 2)
+        sink.dictationResult = .stopped
+        active = false
+        input.onRefresh = { [weak input] in
+            if input?.speaking == false && input?.pendingVoice == false { stopped.fulfill() }
+        }
+        input.end(inside: true)
+        XCTAssertFalse(input.speaking)
+        await fulfillment(of: [stopped], timeout: 2)
+        XCTAssertEqual(sink.stopRequests, [false, true])
+        XCTAssertFalse(input.pendingVoice)
+        XCTAssertTrue(sink.events.isEmpty)
+    }
+
     func testBallAndShortcutsStayOnScreenAcrossDisplays() {
         let landscape = CGRect(x: -1600, y: 90, width: 1600, height: 900)
         let portrait = CGRect(x: 0, y: 20, width: 1000, height: 1550)

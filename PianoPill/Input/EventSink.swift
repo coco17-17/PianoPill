@@ -16,7 +16,8 @@ protocol EventSink: AnyObject {
     func isKeyDown(_ code: CGKeyCode) -> Bool
     func post(_ event: CGEvent)
     func waitForVoiceLimit() async -> VoiceLimit
-    func startDictation(pid: pid_t, authorize: @escaping @MainActor @Sendable () -> Bool) async -> DictationResult
+    func dictationActive(pid: pid_t) async -> Bool?
+    func startDictation(pid: pid_t, stopping: Bool, authorize: @escaping @MainActor @Sendable () -> Bool) async -> DictationResult
 }
 
 @MainActor
@@ -56,7 +57,14 @@ final class SystemEventSink: EventSink {
         return .timeout
     }
 
-    nonisolated func startDictation(pid: pid_t, authorize: @escaping @MainActor @Sendable () -> Bool) async -> DictationResult {
-        await DictationMenu().start(pid: pid, authorize: authorize)
+    func dictationActive(pid: pid_t) async -> Bool? {
+        guard !Task.isCancelled, let target = frontmost, target.pid == pid, axTrusted else { return nil }
+        let active = await DictationMenu().active(pid: pid)
+        guard !Task.isCancelled, frontmost == target, axTrusted else { return nil }
+        return active
+    }
+
+    nonisolated func startDictation(pid: pid_t, stopping: Bool, authorize: @escaping @MainActor @Sendable () -> Bool) async -> DictationResult {
+        await DictationMenu().start(pid: pid, stopping: stopping, authorize: authorize)
     }
 }

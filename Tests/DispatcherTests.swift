@@ -16,7 +16,9 @@ final class RecordingSink: EventSink {
     var dictationResult: DictationResult = .pressed
     var beforeDictation: (() -> Void)?
     var onDictation: (() -> Void)?
+    var isListening: (() -> Bool?) = { nil }
     private(set) var dictationTargets: [pid_t] = []
+    private(set) var stopRequests: [Bool] = []
     private(set) var events: [CGEvent] = []
     private(set) var failures: [String] = []
     private(set) var missingAccess: [AccessKind] = []
@@ -48,11 +50,14 @@ final class RecordingSink: EventSink {
         holdLimit
     }
 
-    func startDictation(pid: pid_t, authorize: @escaping @MainActor @Sendable () -> Bool) async -> DictationResult {
+    func dictationActive(pid: pid_t) async -> Bool? { isListening() }
+
+    func startDictation(pid: pid_t, stopping: Bool, authorize: @escaping @MainActor @Sendable () -> Bool) async -> DictationResult {
         beforeDictation?()
         guard dictationResult != .unavailable else { return .unavailable }
         guard authorize() else { return .invalidated }
         dictationTargets.append(pid)
+        stopRequests.append(stopping)
         onDictation?()
         return dictationResult
     }
