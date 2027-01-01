@@ -78,7 +78,9 @@ final class KeyboardPanels {
             view.update(sourceName: sources.current?.name ?? L10n.text("系统输入法", "System Input"),
                         chinese: language.map { $0 == .chinese },
                         shift: input.modifiers.contains(.maskShift),
-                        command: input.modifiers.contains(.maskCommand), speaking: input.speaking)
+                        command: input.modifiers.contains(.maskCommand), speaking: input.speaking,
+                        control: input.modifiers.contains(.maskControl),
+                        option: input.modifiers.contains(.maskAlternate))
         }
     }
 

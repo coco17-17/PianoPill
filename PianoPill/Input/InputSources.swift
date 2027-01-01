@@ -17,13 +17,16 @@ struct KeyboardSource: Identifiable, Equatable {
     let id: String
     let name: String
     let language: InputLanguage?
+    let isSimplifiedChinese: Bool
 
     init(id: String, name: String, languages: [String]) {
         self.id = id
         self.name = name.isEmpty ? id : name
         // TIS 的首个语言码标识该输入源的主要用途. 其余语言可能只共享键位.
-        let primary = languages.first.flatMap { Locale.Language(identifier: $0).languageCode?.identifier }
-        switch primary {
+        let primary = languages.first.map { Locale.Language(identifier: $0) }
+        isSimplifiedChinese = id == InputLanguage.chinese.standardID ||
+            (primary?.languageCode?.identifier == "zh" && primary?.script?.identifier == "Hans")
+        switch primary?.languageCode?.identifier {
         case "zh", "cmn", "yue": language = .chinese
         case "en": language = .english
         default: language = InputLanguage.allCases.first { $0.standardID == id }
@@ -86,6 +89,11 @@ final class InputSources: ObservableObject {
         onChange?()
     }
 
+    func toggleLanguage() -> String? {
+        refresh()
+        return select(current?.language == .chinese ? .english : .chinese)
+    }
+
     func select(_ language: InputLanguage) -> String? {
         refresh()
         let choices = options(for: language)
@@ -97,8 +105,13 @@ final class InputSources: ObservableObject {
         let id = preferredID(for: language)
         let target: KeyboardSource
         if id.isEmpty {
-            if choices.contains(where: { $0.id == current?.id }) { return nil }
-            target = choices.first { $0.id == language.standardID } ?? first
+            let currentChoice = choices.first { $0.id == current?.id }
+            let standard = choices.first { $0.id == language.standardID }
+            if language == .chinese {
+                target = standard ?? choices.first(where: \.isSimplifiedChinese) ?? currentChoice ?? first
+            } else {
+                target = currentChoice ?? standard ?? first
+            }
         } else if let preferred = choices.first(where: { $0.id == id }) {
             target = preferred
         } else {

@@ -401,6 +401,24 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertEqual(sink.events.map(\.type), sequence.flatMap { _ in [CGEventType.keyDown, .keyUp] })
     }
 
+    func testFirstKeyboardOpenSelectsChineseAndSubsequentOpensKeepTheActiveLanguage() throws {
+        let sink = RecordingSink()
+        let (controller, _, provider) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        provider.current = provider.available.last
+        provider.onChange?()
+        XCTAssertTrue(provider.requests.isEmpty)
+        controller.showKeyboard()
+        XCTAssertEqual(provider.requests, ["zh"])
+        provider.current = provider.available.last
+        provider.onChange?()
+        controller.closeKeyboard()
+        controller.showKeyboard()
+        XCTAssertEqual(provider.current?.language, .english)
+        XCTAssertEqual(provider.requests, ["zh"])
+        XCTAssertTrue(sink.codes.isEmpty)
+    }
+
     func testBallToKeyboardToSystemInputWithNoExternalEvents() throws {
         let sink = RecordingSink()
         let (controller, _, provider) = try makeOverlay(sink: sink)
@@ -421,10 +439,12 @@ final class KeyboardInputTests: XCTestCase {
             view.pressEnded(at: point, time: 1.1)
             view.pressEnded(at: point, time: 1.2)
         }
-        try tap(.english)
+        try tap(.language)
+        XCTAssertEqual(provider.current?.language, .english)
         let piano = [kVK_ANSI_P, kVK_ANSI_I, kVK_ANSI_A, kVK_ANSI_N, kVK_ANSI_O]
         for code in piano { try tap(.key(CGKeyCode(code))) }
-        try tap(.chinese)
+        try tap(.language)
+        XCTAssertEqual(provider.current?.language, .chinese)
         let nihao = [kVK_ANSI_N, kVK_ANSI_I, kVK_ANSI_H, kVK_ANSI_A, kVK_ANSI_O]
         for code in nihao { try tap(.key(CGKeyCode(code))) }
         try tap(.space)

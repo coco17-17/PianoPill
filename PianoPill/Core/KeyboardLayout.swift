@@ -4,8 +4,8 @@ import Foundation
 
 enum KeyboardKey: Hashable {
     case key(CGKeyCode)
-    case space, shift, command, backspace
-    case chinese, english, voice, split, close, handle
+    case space, shift, control, option, command, backspace
+    case language, voice, split, close, handle
 }
 
 enum KeyboardPart: Hashable {
@@ -54,7 +54,7 @@ struct KeyboardLayout {
         let gap: CGFloat = bounds.width < 320 ? 3 : (compact || bounds.height < 275 ? 4 : 6)
         let area = bounds.insetBy(dx: margin, dy: margin)
         let headerHeight = min(40, floor(bounds.height * 0.125))
-        let controlWidth = min(98, floor(area.width * 0.245))
+        let controlWidth = min(98, floor(area.width * (part == .whole ? 0.18 : 0.25)))
         let headerY = area.maxY - headerHeight
         let rowHeight = (area.height - headerHeight) / 5 - gap
         var cells = [Cell]()
@@ -68,7 +68,10 @@ struct KeyboardLayout {
             header(.close, width: min(52, controlWidth * 0.68))
             header(.split, width: controlWidth)
         }
-        if part != .right { header(.voice, width: controlWidth) }
+        if part != .right {
+            header(.voice, width: controlWidth)
+            header(.language, width: min(80, controlWidth))
+        }
         header(.handle, width: edge - area.minX)
 
         for (index, pair) in Self.rows.enumerated() {
@@ -160,7 +163,7 @@ struct KeyboardLayout {
             Cap(kVK_ANSI_Period, ".", ">"), Cap(kVK_ANSI_Slash, "/", "?"), Cap(.shift, 2.75)
         ]),
         ([
-            Cap(.command, 1.75), Cap(.chinese, 1.25), Cap(.english, 1.25)
+            Cap(.control, 1.35), Cap(.option, 1.35), Cap(.command, 1.55)
         ], [
             Cap(kVK_LeftArrow, units: 1.125), Cap(kVK_DownArrow, units: 1.125),
             Cap(kVK_UpArrow, units: 1.125), Cap(kVK_RightArrow, units: 1.125)

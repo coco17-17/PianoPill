@@ -77,21 +77,21 @@ struct SettingsView: View {
             Label(L10n.text("长按悬浮球半秒后拖动, 松手保存位置. 再次轻点可收起快捷键.",
                             "Hold the ball for half a second and drag. Release to save its position. Tap again to hide shortcuts."),
                   systemImage: "hand.draw")
-            Label(L10n.text("按住空格后滑动可移动光标. 点一次 Shift 或 Command 作用于下一个键.",
-                            "Hold Space and slide to move the caret. Shift and Command apply to the next key."),
+            Label(L10n.text("按住空格滑动可移动光标. Shift、Control、Option 和 Command 可组合, 作用于下一个键.",
+                            "Slide on Space to move the caret. Combine Shift, Control, Option and Command for the next key."),
                   systemImage: "arrow.left.and.right")
         }.font(.callout)
     }
 
     @ViewBuilder private var inputSources: some View {
         Section(L10n.text("屏幕键盘", "On-screen keyboard")) {
-            inputChoice(.chinese, title: L10n.text("中文键", "Chinese key"))
-            inputChoice(.english, title: L10n.text("英文键", "English key"))
+            inputChoice(.chinese, title: L10n.text("中文输入法", "Chinese input source"))
+            inputChoice(.english, title: L10n.text("英文输入法", "English input source"))
             Button(L10n.text("刷新输入源", "Refresh Input Sources")) { sources.refresh() }
         }
         Section {
-            Text(L10n.text("只有点键盘上的中或 EN 才会切换输入法. 自动选择优先沿用当前匹配的输入法, 其次选简体拼音或 ABC.",
-                           "Tap the Chinese or EN key to switch. Automatic keeps a matching source or prefers Pinyin - Simplified and ABC."))
+            Text(L10n.text("首次展开键盘默认使用简体拼音. 点语音旁的中或 EN 切换语言. 可在上方指定系统已启用的输入法.",
+                           "The keyboard starts in Pinyin - Simplified. Tap the language key beside Voice to switch. To override the defaults, select an enabled input source above."))
             Text(L10n.text("中文拼音由系统组词. 点数字选候选, 空格确认, 减号和等号翻页. 若缺少输入法, 在系统设置 > 键盘 > 文字输入 > 编辑中添加.",
                            "Type Pinyin, then choose a candidate by number or press Space to confirm. Use minus and equals to page. Add missing sources in System Settings > Keyboard > Text Input > Edit."))
         }.font(.callout)

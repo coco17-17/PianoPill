@@ -27,6 +27,7 @@ final class OverlayController {
     private let shortcuts = ShortcutView(frame: CGRect(origin: .zero, size: ShortcutView.size))
     private var menuSession: ActionDispatcher.Session?
     private var holdTask: Task<Void, Never>?
+    private var firstKeyboardOpen = true
     private var keyboardVisible: Bool { !keyboard.panels.isEmpty }
     private let hint = HintView(frame: CGRect(x: 0, y: 0, width: 420, height: 42))
     private(set) lazy var pillPanel = PillPanel(content: ball)
@@ -66,8 +67,8 @@ final class OverlayController {
         shortcuts.onSelect = { [weak self] action in self?.choose(action) }
         shortcuts.onCancel = { [weak self] in self?.dismissShortcuts() }
         input.onClose = { [weak self] in self?.closeKeyboard() }
-        input.onSelect = { [weak self] language in
-            if let error = self?.sources.select(language) { self?.showHint(error) }
+        input.onSelect = { [weak self] in
+            if let error = self?.sources.toggleLanguage() { self?.showHint(error) }
         }
         input.onHint = { [weak self] message in self?.showHint(message) }
         input.onRefresh = { [weak self] in
@@ -137,6 +138,10 @@ final class OverlayController {
         dismissShortcuts()
         if !shown { show() }
         guard let screen = DisplayArea.screens.nearest(to: pillPanel.frame.center) else { return }
+        if firstKeyboardOpen, sink.frontmost != nil {
+            firstKeyboardOpen = false
+            if let error = sources.select(.chinese) { showHint(error) }
+        }
         keyboard.show(in: screen.visible, split: preferences.split)
         wake()
     }

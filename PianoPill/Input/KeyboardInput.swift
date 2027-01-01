@@ -20,7 +20,7 @@ final class KeyboardInput {
     private(set) var speaking = false
     var onRefresh: (() -> Void)?
     var onClose: (() -> Void)?
-    var onSelect: ((InputLanguage) -> Void)?
+    var onSelect: (() -> Void)?
     var onHint: ((String) -> Void)?
 
     init(dispatcher: ActionDispatcher, preferences: Preferences) {
@@ -95,19 +95,21 @@ final class KeyboardInput {
         }
         guard inside, !current.repeated else { modifiers = []; return }
         let flags = modifiers
-        if current.key != .shift && current.key != .command { modifiers = [] }
+        modifiers = []
         switch current.key {
-        case .shift: modifiers.formSymmetricDifference(.maskShift)
-        case .command: modifiers.formSymmetricDifference(.maskCommand)
+        case .shift: modifiers = flags.symmetricDifference(.maskShift)
+        case .control: modifiers = flags.symmetricDifference(.maskControl)
+        case .option: modifiers = flags.symmetricDifference(.maskAlternate)
+        case .command: modifiers = flags.symmetricDifference(.maskCommand)
         case .key(let code): dispatcher.sendKey(keyCode: code, flags: flags, in: current.session)
         case .space: dispatcher.sendKey(keyCode: CGKeyCode(kVK_Space), flags: flags, in: current.session)
         case .backspace: dispatcher.sendKey(keyCode: CGKeyCode(kVK_Delete), flags: flags, in: current.session)
-        case .chinese, .english:
+        case .language:
             guard dispatcher.isCurrent(current.session) else {
                 onHint?(L10n.text("请先点入需要输入的文本框.", "Focus a text field first."))
                 return
             }
-            onSelect?(current.key == .chinese ? .chinese : .english)
+            onSelect?()
         case .voice:
             switch preferences.voiceMode {
             case .dictation: dispatcher.startDictation(in: current.session)

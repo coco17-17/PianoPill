@@ -52,19 +52,33 @@ final class InputSourcesTests: XCTestCase {
         XCTAssertEqual(provider.requests, [thirdParty.id, british.id])
     }
 
-    func testExplicitChoicePrefersBuiltInsAndPreservesMatchingCurrentSource() {
+    func testAutomaticChinesePrefersSimplifiedPinyinAndAvoidsDuplicateSwitches() {
         XCTAssertEqual(KeyboardSource(id: pinyin.id, name: "", languages: []).language, .chinese)
         XCTAssertEqual(KeyboardSource(id: abc.id, name: "", languages: []).language, .english)
         let provider = SimulatedKeyboards([thirdParty, british, pinyin, abc], current: thirdParty)
         let sources = InputSources(provider: provider, defaults: isolatedDefaults())
         XCTAssertNil(sources.select(.chinese))
-        XCTAssertTrue(provider.requests.isEmpty)
-        XCTAssertNil(sources.select(.english))
+        XCTAssertEqual(provider.requests, [pinyin.id])
+        XCTAssertNil(sources.toggleLanguage())
         XCTAssertEqual(sources.current, abc)
         XCTAssertNil(sources.select(.chinese))
         XCTAssertEqual(sources.current, pinyin)
         XCTAssertNil(sources.select(.chinese))
-        XCTAssertEqual(provider.requests, [abc.id, pinyin.id])
+        XCTAssertEqual(provider.requests, [pinyin.id, abc.id, pinyin.id])
+    }
+
+    func testToggleUsesSimplifiedChineseWhenBuiltInPinyinIsUnavailableAndFollowsExternalChanges() {
+        let simplified = KeyboardSource(id: "test.hans", name: "简体", languages: ["zh-Hans"])
+        let provider = SimulatedKeyboards([thirdParty, simplified, abc], current: abc)
+        let sources = InputSources(provider: provider, defaults: isolatedDefaults())
+        XCTAssertNil(sources.toggleLanguage())
+        XCTAssertEqual(sources.current, simplified)
+        provider.current = abc
+        XCTAssertNil(sources.toggleLanguage())
+        XCTAssertEqual(sources.current, simplified)
+        XCTAssertNil(sources.toggleLanguage())
+        XCTAssertEqual(sources.current, abc)
+        XCTAssertEqual(provider.requests, [simplified.id, simplified.id, abc.id])
     }
 
     func testSavingPreferencesNeverSwitchesAndOnlyAcceptsEnabledMatchingIDs() {

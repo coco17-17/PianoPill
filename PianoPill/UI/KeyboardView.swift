@@ -14,6 +14,8 @@ final class KeyboardView: PressSurface {
     private var sourceName = ""
     private var chinese: Bool?
     private var shift = false
+    private var control = false
+    private var option = false
     private var command = false
     private var speaking = false
     private var pressed: KeyboardLayout.Cell?
@@ -25,10 +27,13 @@ final class KeyboardView: PressSurface {
         super.init(frame: frame)
     }
 
-    func update(sourceName: String, chinese: Bool?, shift: Bool, command: Bool, speaking: Bool) {
+    func update(sourceName: String, chinese: Bool?, shift: Bool, command: Bool, speaking: Bool,
+                control: Bool = false, option: Bool = false) {
         self.sourceName = sourceName
         self.chinese = chinese
         self.shift = shift
+        self.control = control
+        self.option = option
         self.command = command
         self.speaking = speaking
         setAccessibilityLabel(L10n.text("屏幕键盘", "On-screen keyboard") + " " + sourceName)
@@ -89,7 +94,7 @@ final class KeyboardView: PressSurface {
             let down = highlighted && pressed?.rect == cell.rect
             switch cell.key {
             case .handle: drawHandle(cell.rect, down: down)
-            case .voice, .split, .close: drawControl(cell, down: down)
+            case .language, .voice, .split, .close: drawControl(cell, down: down)
             default: drawKey(cell, down: down)
             }
         }
@@ -121,6 +126,10 @@ final class KeyboardView: PressSurface {
         let title: String
         let color: NSColor
         switch cell.key {
+        case .language:
+            symbol = "globe"
+            title = chinese.map { $0 ? "中" : "EN" } ?? ""
+            color = Ink.mint
         case .voice:
             symbol = speaking ? "waveform" : "mic.fill"
             title = L10n.text("语音", "Voice")
@@ -142,15 +151,16 @@ final class KeyboardView: PressSurface {
             color.withAlphaComponent(down ? 0.27 : 0.09).setFill()
         }
         button.fill()
-        symbolLabel(symbol, title: title, in: rect, color: mic ? Ink.graphite : color)
+        symbolLabel(symbol, title: title, in: rect, color: mic ? Ink.graphite : color,
+                    preferTitle: cell.key == .language)
     }
 
     private func drawKey(_ cell: KeyboardLayout.Cell, down: Bool) {
         let selected = switch cell.key {
         case .shift: shift
+        case .control: control
+        case .option: option
         case .command: command
-        case .chinese: chinese == true
-        case .english: chinese == false
         default: false
         }
         let rect = cell.rect
@@ -191,11 +201,10 @@ final class KeyboardView: PressSurface {
             Ink.label(cell.legend(shift: shift, chinese: chinese == true), at: center, size: size,
                       color: color, weight: .regular)
         case .shift: symbolLabel(shift ? "shift.fill" : "shift", title: "Shift", in: face, color: color)
-        case .command: symbolLabel("command", title: "Cmd", in: face, color: color)
+        case .control: drawModifier("control", title: "Control", in: face, color: color)
+        case .option: drawModifier("option", title: "Option", in: face, color: color)
+        case .command: drawModifier("command", title: "Command", in: face, color: color)
         case .backspace: symbolLabel("delete.left", title: L10n.text("退格", "Delete"), in: face, color: color)
-        case .chinese, .english:
-            Ink.label(cell.key == .chinese ? "中" : "EN", at: face.center, size: min(17, face.height * 0.4),
-                      color: color, weight: .semibold, maxWidth: face.width - 4)
         case .space:
             Ink.label(L10n.text("空格", "Space"), at: face.center, size: min(15, face.height * 0.4),
                       color: color, maxWidth: face.width - 6)
@@ -206,6 +215,17 @@ final class KeyboardView: PressSurface {
             }
         default: break
         }
+    }
+
+    private func drawModifier(_ symbol: String, title: String, in rect: CGRect, color: NSColor) {
+        guard bounds.width >= (part == .whole ? 640 : 340), rect.height >= 38 else {
+            symbolLabel(symbol, title: "", in: rect, color: color)
+            return
+        }
+        Ink.icon(symbol, at: CGPoint(x: rect.midX, y: rect.midY + rect.height * 0.17),
+                 size: min(17, rect.height * 0.34), color: color)
+        Ink.label(title, at: CGPoint(x: rect.midX, y: rect.midY - rect.height * 0.22),
+                  size: min(13, rect.height * 0.27), color: color, maxWidth: rect.width - 8)
     }
 
     private func drawSpecial(_ code: Int, in rect: CGRect, color: NSColor) {
@@ -222,12 +242,18 @@ final class KeyboardView: PressSurface {
         }
     }
 
-    private func symbolLabel(_ symbol: String, title: String, in rect: CGRect, color: NSColor) {
+    private func symbolLabel(_ symbol: String, title: String, in rect: CGRect, color: NSColor,
+                             preferTitle: Bool = false) {
         let size = min(18, rect.height * 0.46, rect.width * 0.48)
         let textSize = min(14, rect.height * 0.38)
         let width = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: textSize)]).width
         guard !title.isEmpty, width + size + 25 <= rect.width else {
-            Ink.icon(symbol, at: rect.center, size: size, color: color)
+            if preferTitle && !title.isEmpty {
+                Ink.label(title, at: rect.center, size: textSize, color: color, weight: .semibold,
+                          maxWidth: rect.width - 6)
+            } else {
+                Ink.icon(symbol, at: rect.center, size: size, color: color)
+            }
             return
         }
         Ink.icon(symbol, at: CGPoint(x: rect.midX - width / 2 - 4, y: rect.midY), size: size, color: color)

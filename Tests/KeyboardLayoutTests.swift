@@ -65,10 +65,113 @@ final class KeyboardLayoutTests: XCTestCase {
             XCTAssertEqual(keys.filter { $0 == .handle }.count, 1)
             XCTAssertTrue(keys.contains(.shift))
         }
-        for key in [KeyboardKey.chinese, .english, .command, .backspace, .voice, .split, .close] {
+        for key in [KeyboardKey.language, .control, .option, .command, .backspace, .voice, .split, .close] {
             XCTAssertEqual(joined.filter { $0 == key }.count, 1)
             XCTAssertEqual((left + right).filter { $0 == key }.count, 1)
         }
+    }
+
+    func testLanguageAndVoiceShareTheHeaderAboveMacModifiers() throws {
+        let arrows = [kVK_LeftArrow, kVK_DownArrow, kVK_UpArrow, kVK_RightArrow].map { KeyboardKey.key(CGKeyCode($0)) }
+        for screen in screens {
+            for split in [false, true] {
+                for (part, frame) in KeyboardLayout.frames(in: screen, split: split) {
+                    let cells = KeyboardLayout(part: part, bounds: frame).cells
+                    let space = try XCTUnwrap(cells.first { $0.key == .space })
+                    let bottom = cells.filter { $0.rect.midY == space.rect.midY }
+                        .sorted { $0.rect.minX < $1.rect.minX }.map(\.key)
+                    let modifiers: [KeyboardKey] = part == .right ? [] : [.control, .option, .command]
+                    XCTAssertEqual(bottom, modifiers + [.space] + (part == .left ? [] : arrows))
+                    if part == .right {
+                        XCTAssertFalse(cells.contains { $0.key == .language || $0.key == .voice })
+                        continue
+                    }
+                    let language = try XCTUnwrap(cells.first { $0.key == .language }?.rect)
+                    let voice = try XCTUnwrap(cells.first { $0.key == .voice }?.rect)
+                    let handle = try XCTUnwrap(cells.first { $0.key == .handle }?.rect)
+                    XCTAssertEqual(language.midY, handle.midY)
+                    XCTAssertEqual(language.midY, voice.midY)
+                    XCTAssertGreaterThanOrEqual(language.width, 36)
+                    XCTAssertGreaterThanOrEqual(handle.width, 64)
+                    XCTAssertGreaterThan(voice.minX, language.maxX)
+                    XCTAssertLessThanOrEqual(voice.minX - language.maxX, 6)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func makeInput(_ sink: RecordingSink) throws -> KeyboardInput {
+        let suite = "PianoPillTests." + UUID().uuidString
+        let store = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        return KeyboardInput(dispatcher: sink.makeDispatcher(), preferences: Preferences(defaults: store))
+    }
+
+    @MainActor
+    func testLanguageSwitchRequiresOneCompletedTapInTheOriginalApp() throws {
+        let sink = RecordingSink()
+        let input = try makeInput(sink)
+        var switches = 0
+        input.onSelect = { switches += 1 }
+        input.begin(.control, at: .zero, time: 0)
+        input.end(inside: true)
+        input.begin(.language, at: .zero, time: 1)
+        XCTAssertEqual(switches, 0)
+        input.end(inside: true)
+        input.end(inside: true)
+        XCTAssertEqual(switches, 1)
+        XCTAssertTrue(input.modifiers.isEmpty)
+        input.begin(.language, at: .zero, time: 2)
+        input.move(to: .zero, time: 2.1, inside: false)
+        input.end(inside: true)
+        input.begin(.language, at: .zero, time: 3)
+        sink.pid = 101
+        input.end(inside: true)
+        XCTAssertEqual(switches, 1)
+        XCTAssertTrue(sink.events.isEmpty)
+    }
+
+    @MainActor
+    func testControlAndOptionToggleStackAndClearWithEachGesture() throws {
+        let sink = RecordingSink()
+        let input = try makeInput(sink)
+        func tap(_ key: KeyboardKey) {
+            input.begin(key, at: .zero, time: 0)
+            input.end(inside: true)
+        }
+
+        tap(.option)
+        tap(.control)
+        tap(.shift)
+        tap(.command)
+        let all: CGEventFlags = [.maskControl, .maskAlternate, .maskShift, .maskCommand]
+        XCTAssertEqual(input.modifiers, all)
+        XCTAssertTrue(sink.events.isEmpty)
+        tap(.key(CGKeyCode(kVK_ANSI_A)))
+        tap(.space)
+        XCTAssertEqual(sink.events.map(\.flags), [all, all, [], []])
+
+        tap(.control)
+        tap(.option)
+        tap(.control)
+        input.begin(.backspace, at: .zero, time: 1)
+        XCTAssertFalse(input.repeatDelete(at: 2))
+        input.end(inside: true)
+        XCTAssertEqual(sink.events.suffix(2).map(\.flags), [.maskAlternate, .maskAlternate])
+        XCTAssertTrue(input.modifiers.isEmpty)
+
+        tap(.option)
+        tap(.control)
+        input.begin(.key(CGKeyCode(kVK_ANSI_C)), at: .zero, time: 3)
+        input.cancel()
+        input.end(inside: true)
+        XCTAssertTrue(input.modifiers.isEmpty)
+        tap(.control)
+        input.begin(.option, at: .zero, time: 4)
+        input.end(inside: false)
+        XCTAssertTrue(input.modifiers.isEmpty)
+        XCTAssertEqual(sink.events.count, 6)
     }
 
     func testAllPhysicalLettersNumbersAndEditingKeysUseMacVirtualCodes() {
