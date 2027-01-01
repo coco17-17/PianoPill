@@ -62,21 +62,21 @@ struct SettingsView: View {
             Picker(L10n.text("界面语言", "Interface language"), selection: languageChoice) {
                 ForEach(L10n.Language.allCases) { item in Text(item.title).tag(item) }
             }
-            Picker(L10n.text("胶囊尺寸", "Pill size"), selection: $preferences.size) {
+            Picker(L10n.text("悬浮球尺寸", "Ball size"), selection: $preferences.size) {
                 ForEach(PillSize.allCases, id: \.self) { size in Text(size.title).tag(size) }
             }.pickerStyle(.segmented)
-            LabeledContent(L10n.text("胶囊位置", "Position")) {
+            LabeledContent(L10n.text("悬浮球位置", "Position")) {
                 Button(L10n.text("恢复默认位置", "Reset Position"), action: onReset)
             }
             Toggle(L10n.text("分体键盘", "Split keyboard"), isOn: $preferences.split)
         }
         Section(L10n.text("操作方法", "Controls")) {
-            Label(L10n.text("点键盘开始输入. 拖动胶囊左侧或键盘顶栏可移动面板.",
-                            "Tap the keyboard to type. Drag the dots or the keyboard header to move it."),
+            Label(L10n.text("轻点悬浮球显示快捷键, 选择打开键盘. 点键盘顶栏的麦克风进行语音输入.",
+                            "Tap the ball for shortcuts, choose Open Keyboard, then tap the mic for voice input."),
                   systemImage: "keyboard")
-            Label(L10n.text("从轮盘键快速滑向编辑动作, 松手执行. 滑回中心可取消.",
-                            "Swipe from the wheel and release to edit. Return to the center to cancel."),
-                  systemImage: "circle.grid.cross")
+            Label(L10n.text("长按悬浮球半秒后拖动, 松手保存位置. 再次轻点可收起快捷键.",
+                            "Hold the ball for half a second and drag. Release to save its position. Tap again to hide shortcuts."),
+                  systemImage: "hand.draw")
             Label(L10n.text("按住空格后滑动可移动光标. 点一次 Shift 或 Command 作用于下一个键.",
                             "Hold Space and slide to move the caret. Shift and Command apply to the next key."),
                   systemImage: "arrow.left.and.right")
@@ -178,18 +178,27 @@ struct SettingsView: View {
             }
             LabeledContent(L10n.text("操作听写菜单 (AX)", "Use the Dictation menu (AX)")) {
                 state(diagnostics.axTrusted)
+                if !diagnostics.axTrusted {
+                    Button(L10n.text("请求授权", "Request Access")) {
+                        Permissions.requestMenuAccess()
+                        diagnostics.checkPermissions()
+                    }
+                }
             }
             HStack {
                 Button(L10n.text("打开系统设置", "Open System Settings"), action: openPrivacy)
+                Button(L10n.text("定位当前应用", "Show in Finder")) {
+                    NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+                }
                 Button(L10n.text("重新检查", "Check Again")) { diagnostics.checkPermissions() }
             }
         }
         Section {
             Text(diagnostics.instruction ?? L10n.text(
-                "在系统设置 > 隐私与安全性 > 辅助功能中允许 PianoPill. 返回后重新检查, 必要时重启应用. 更换应用路径或签名后请复查.",
-                "Allow PianoPill in System Settings > Privacy & Security > Accessibility. Return and check again. Relaunch if needed. Check access again if the app path or signature changes."
+                "在系统设置 > 隐私与安全性 > \(Permissions.controlPane)中检查 PianoPill. 若名称不同, 搜索辅助功能或设备控制. 确认授权的是当前应用, 然后点重新检查. 更新后可能需要重新授权.",
+                "Check PianoPill under System Settings > Privacy & Security > \(Permissions.controlPane). If the name differs, search for Accessibility or Device Control. Verify the current copy, then click Check Again. Updates may require new permission."
             ))
-            Text(L10n.text("仅在操作胶囊或键盘时向前台应用发送按键. 不记录输入内容, 不读取剪贴板, 不监听全局键盘.",
+            Text(L10n.text("仅在操作悬浮球或键盘时向前台应用发送按键. 不记录输入内容, 不读取剪贴板, 不监听全局键盘.",
                            "Only your interactions send keys to the active app. PianoPill does not log typing, read the clipboard or monitor the global keyboard."))
         }.font(.callout)
     }
@@ -204,8 +213,8 @@ struct SettingsView: View {
         let path = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         guard let url = URL(string: path), NSWorkspace.shared.open(url) else {
             diagnostics.instruction = L10n.text(
-                "请手动打开隐私与安全性 > 辅助功能, 允许 PianoPill 后重新检查.",
-                "Open Privacy & Security > Accessibility manually, enable PianoPill and check again."
+                "请手动打开隐私与安全性 > \(Permissions.controlPane), 确认 PianoPill 的权限后重新检查.",
+                "Open Privacy & Security > \(Permissions.controlPane) manually, review PianoPill access and check again."
             )
             return
         }

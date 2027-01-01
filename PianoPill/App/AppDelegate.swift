@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
         #endif
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        let icon = NSImage(systemSymbolName: "capsule.lefthalf.filled", accessibilityDescription: "PianoPill")
+        let icon = NSImage(systemSymbolName: "circle.circle.fill", accessibilityDescription: "PianoPill")
         item.button?.image = icon
         if icon == nil { item.button?.title = "PianoPill" }
         item.button?.toolTip = "PianoPill"
@@ -39,12 +39,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                            sources: sources, sink: SystemEventSink())
         overlay = controller
         controller.show()
-        if CommandLine.arguments.contains("--show-keyboard") { controller.showKeyboard() }
         if CommandLine.arguments.contains("--input-status") {
             let layout = controller.keyboard.panels.values.filter(\.isVisible).count
             let chinese = sources.options(for: .chinese).count
             let english = sources.options(for: .english).count
-            let report = "pill=\(controller.pillPanel.isVisible) panels=\(layout) zh=\(chinese) en=\(english) events=\(diagnostics.canPost) ax=\(diagnostics.axTrusted)\n"
+            let report = "ball=\(controller.pillPanel.isVisible) shortcuts=\(controller.shortcutPanel.isVisible) panels=\(layout) zh=\(chinese) en=\(english) events=\(diagnostics.canPost) ax=\(diagnostics.axTrusted)\n"
             FileHandle.standardOutput.write(Data(report.utf8))
         }
     }
@@ -57,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             item.target = self
         }
-        add(overlay.shown ? L10n.text("隐藏胶囊", "Hide Pill") : L10n.text("显示胶囊", "Show Pill"),
+        add(overlay.shown ? L10n.text("隐藏悬浮球", "Hide Ball") : L10n.text("显示悬浮球", "Show Ball"),
             overlay.shown ? "eye.slash" : "eye", #selector(toggle))
         add(overlay.keyboard.panels.isEmpty ? L10n.text("显示键盘", "Show Keyboard") : L10n.text("收起键盘", "Hide Keyboard"),
             "keyboard", #selector(toggleKeyboard))

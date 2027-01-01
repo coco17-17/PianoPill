@@ -188,8 +188,8 @@ final class ActionDispatcher {
     }
 
     private static var accessibilityHint: String {
-        L10n.text("请在辅助功能中允许 PianoPill 控制听写菜单, 或改用语音快捷键.",
-                  "Allow PianoPill in Accessibility to use the Dictation menu, or choose a voice shortcut.")
+        L10n.text("请在设置与权限中检查听写菜单授权, 或改用语音快捷键.",
+                  "Check Dictation menu access in Settings & Access, or choose a voice shortcut.")
     }
 
     private static var targetHint: String {

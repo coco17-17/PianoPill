@@ -134,9 +134,15 @@ final class KeyboardView: PressSurface {
             title = ""
             color = .white
         }
-        color.withAlphaComponent(down ? 0.27 : 0.09).setFill()
-        NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10).fill()
-        symbolLabel(symbol, title: title, in: rect, color: color)
+        let mic = cell.key == .voice
+        let button = NSBezierPath(roundedRect: rect, xRadius: rect.height * 0.3, yRadius: rect.height * 0.3)
+        if mic {
+            (down ? NSColor.white : color).setFill()
+        } else {
+            color.withAlphaComponent(down ? 0.27 : 0.09).setFill()
+        }
+        button.fill()
+        symbolLabel(symbol, title: title, in: rect, color: mic ? Ink.graphite : color)
     }
 
     private func drawKey(_ cell: KeyboardLayout.Cell, down: Bool) {

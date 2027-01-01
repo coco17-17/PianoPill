@@ -117,28 +117,35 @@ final class KeyboardInputTests: XCTestCase {
         XCTAssertTrue(next.split)
         XCTAssertEqual(next.voiceMode, .shortcut)
         XCTAssertEqual(next.voiceBinding, settings.voiceBinding)
-        XCTAssertEqual(next.layout.saved, WheelLayout().saved)
         store.set(["bad"], forKey: "pillCenter")
         store.set(70000, forKey: "voiceKey")
         XCTAssertNil(next.center)
         XCTAssertEqual(Preferences(defaults: store).voiceBinding, VoiceBinding())
     }
 
-    func testPillPlacementAndHitRegionsAcrossDisplays() {
+    func testBallAndShortcutsStayOnScreenAcrossDisplays() {
         let landscape = CGRect(x: -1600, y: 90, width: 1600, height: 900)
         let portrait = CGRect(x: 0, y: 20, width: 1000, height: 1550)
         let displays = [landscape, portrait].map { DisplayArea(frame: $0, visible: $0) }
         XCTAssertEqual(displays.nearest(to: CGPoint(x: -10, y: 1450))?.frame, portrait)
         XCTAssertEqual(PillSize.allCases.map(\.size), [
-            CGSize(width: 176, height: 54), CGSize(width: 194, height: 62), CGSize(width: 216, height: 68)
+            CGSize(width: 44, height: 44), CGSize(width: 54, height: 54), CGSize(width: 66, height: 66)
         ])
         for area in displays {
             for size in PillSize.allCases {
-                let frame = area.pill(size: size.size, at: CGPoint(x: -2000, y: 2100))
-                XCTAssertTrue(area.visible.insetBy(dx: 6, dy: 6).contains(frame))
-                let pill = PillView(frame: CGRect(origin: .zero, size: size.size))
-                let zones = Set((0..<Int(frame.width)).map { pill.zone(at: CGPoint(x: $0, y: 15)) })
-                XCTAssertEqual(zones, [.handle, .keyboard, .voice, .wheel])
+                let ball = BallView(frame: CGRect(origin: .zero, size: size.size))
+                XCTAssertTrue(ball.contains(ball.bounds.center))
+                XCTAssertFalse(ball.contains(.zero))
+                for x in [area.visible.minX, area.visible.midX, area.visible.maxX] {
+                    for y in [area.visible.minY, area.visible.midY, area.visible.maxY] {
+                        let frame = area.pill(size: size.size, at: CGPoint(x: x, y: y))
+                        let menu = area.shortcuts(size: ShortcutView.size, nextTo: frame, avoiding: [])
+                        let safe = area.visible.insetBy(dx: 6, dy: 6)
+                        XCTAssertTrue(safe.contains(frame))
+                        XCTAssertTrue(safe.contains(menu))
+                        XCTAssertFalse(menu.intersects(frame))
+                    }
+                }
             }
         }
     }
@@ -155,77 +162,219 @@ final class KeyboardInputTests: XCTestCase {
         return (controller, settings, provider)
     }
 
-    func testPillAndKeyboardVoiceButtonsShareTheSameSession() throws {
+    private func tapBall(_ controller: OverlayController) throws {
+        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
+        let point = controller.pillPanel.frame.center
+        ball.pressBegan(at: point, time: 0)
+        ball.pressEnded(at: point, time: 0.1)
+        ball.pressEnded(at: point, time: 0.2)
+    }
+
+    private func choose(_ action: PillAction, in controller: OverlayController) throws {
+        let panel = controller.shortcutPanel
+        let menu = try XCTUnwrap(panel.contentView as? ShortcutView)
+        XCTAssertTrue(panel.isVisible)
+        let point = panel.convertPoint(toScreen: menu.frame(for: action).center)
+        menu.pressBegan(at: point, time: 1)
+        menu.pressEnded(at: point, time: 1.1)
+        menu.pressEnded(at: point, time: 1.2)
+    }
+
+    func testDefaultIsOneBallAndTapTogglesTheShortcutMenuWithoutTyping() throws {
+        let sink = RecordingSink()
+        sink.canPost = false
+        let (controller, _, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        XCTAssertTrue(controller.pillPanel.isVisible)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
+        XCTAssertTrue(controller.keyboard.panels.isEmpty)
+        try tapBall(controller)
+        XCTAssertTrue(controller.shortcutPanel.isVisible)
+        XCTAssertFalse(controller.shortcutPanel.canBecomeKey)
+        XCTAssertTrue(controller.keyboard.panels.isEmpty)
+        let menu = try XCTUnwrap(controller.shortcutPanel.contentView as? ShortcutView)
+        let rects = PillAction.allCases.map { menu.frame(for: $0) }
+        XCTAssertEqual(rects.count, 9)
+        for (index, rect) in rects.enumerated() {
+            XCTAssertTrue(menu.bounds.contains(rect))
+            XCTAssertTrue(rect.width >= 44 && rect.height >= 44)
+            XCTAssertFalse(rects.dropFirst(index + 1).contains(where: rect.intersects))
+        }
+        try tapBall(controller)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
+        try tapBall(controller)
+        try choose(.keyboard, in: controller)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
+        XCTAssertEqual(controller.keyboard.panels.count, 1)
+        try tapBall(controller)
+        try choose(.keyboard, in: controller)
+        XCTAssertTrue(controller.keyboard.panels.isEmpty)
+        XCTAssertTrue(sink.events.isEmpty)
+        XCTAssertTrue(sink.dictationTargets.isEmpty)
+    }
+
+    func testBallLongPressDragSavesPositionAndCancellationRollsBack() throws {
+        let sink = RecordingSink()
+        let (controller, prefs, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
+        let origin = controller.pillPanel.frame.center
+        let destination = CGPoint(x: origin.x - 120, y: origin.y + 36)
+        ball.pressBegan(at: origin, time: 0)
+        ball.pressEnded(at: origin, time: 0.6)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
+        ball.pressBegan(at: origin, time: 1)
+        ball.pressMoved(at: destination, time: 1.5)
+        XCTAssertTrue(ball.dragging)
+        ball.pressEnded(at: destination, time: 1.7)
+        XCTAssertFalse(ball.dragging)
+        XCTAssertEqual(prefs.center, destination)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
+        controller.hide()
+        controller.show()
+        XCTAssertEqual(controller.pillPanel.frame.center, destination)
+        ball.pressBegan(at: destination, time: 2)
+        ball.pressMoved(at: origin, time: 2.6)
+        ball.pressCancelled()
+        XCTAssertEqual(controller.pillPanel.frame.center, destination)
+        XCTAssertEqual(prefs.center, destination)
+        XCTAssertTrue(sink.events.isEmpty)
+    }
+
+    func testQuickSwipeCannotOpenShortcutsOrStartALateDrag() throws {
+        let sink = RecordingSink()
+        let (controller, settings, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
+        let origin = controller.pillPanel.frame.center
+        let threshold = CGPoint(x: origin.x - 8, y: origin.y)
+        let far = CGPoint(x: origin.x - 100, y: origin.y + 80)
+        for point in [threshold, far] {
+            ball.pressBegan(at: origin, time: 0)
+            ball.pressMoved(at: point, time: 0.499)
+            ball.pressMoved(at: origin, time: 0.499)
+            ball.pressEnded(at: origin, time: 0.499)
+            XCTAssertFalse(controller.shortcutPanel.isVisible)
+            ball.pressBegan(at: origin, time: 1)
+            ball.pressMoved(at: point, time: 1.2)
+            ball.pressMoved(at: far, time: 1.6)
+            ball.pressEnded(at: far, time: 1.7)
+            XCTAssertFalse(ball.dragging)
+            XCTAssertEqual(controller.pillPanel.frame.center, origin)
+            XCTAssertEqual(settings.center, origin)
+        }
+        ball.pressBegan(at: origin, time: 2)
+        ball.pressEnded(at: far, time: 2.2)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
+        XCTAssertTrue(controller.keyboard.panels.isEmpty)
+        XCTAssertTrue(sink.events.isEmpty)
+    }
+
+    func testBallTapThresholdAndCancellation() throws {
+        let sink = RecordingSink()
+        let (controller, settings, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        let ball = try XCTUnwrap(controller.pillPanel.contentView as? BallView)
+        let origin = controller.pillPanel.frame.center
+        let slight = CGPoint(x: origin.x - 7, y: origin.y)
+        ball.pressBegan(at: origin, time: 0)
+        ball.pressMoved(at: slight, time: 0.4)
+        ball.pressEnded(at: slight, time: 0.499)
+        XCTAssertTrue(controller.shortcutPanel.isVisible)
+        try tapBall(controller)
+        ball.pressBegan(at: origin, time: 1)
+        ball.pressEnded(at: origin, time: 1.5)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
+        XCTAssertEqual(settings.center, origin)
+        ball.pressBegan(at: origin, time: 2)
+        ball.pressCancelled()
+        ball.pressEnded(at: origin, time: 2.2)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
+        let destination = CGPoint(x: origin.x - 8, y: origin.y)
+        ball.pressBegan(at: origin, time: 3)
+        ball.pressMoved(at: destination, time: 3.5)
+        ball.pressEnded(at: destination, time: 3.6)
+        XCTAssertEqual(settings.center, destination)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
+        XCTAssertTrue(sink.events.isEmpty)
+    }
+
+    func testShortcutTapCancelsOnSlideOutAndFocusLoss() throws {
+        let sink = RecordingSink()
+        let (controller, _, _) = try makeOverlay(sink: sink)
+        defer { controller.hide() }
+        try tapBall(controller)
+        let panel = controller.shortcutPanel
+        let menu = try XCTUnwrap(panel.contentView as? ShortcutView)
+        let point = panel.convertPoint(toScreen: menu.frame(for: .paste).center)
+        menu.pressBegan(at: point, time: 1)
+        menu.pressMoved(at: panel.frame.origin, time: 1.1)
+        menu.pressEnded(at: point, time: 1.2)
+        XCTAssertTrue(sink.events.isEmpty)
+        try choose(.copy, in: controller)
+        XCTAssertEqual(sink.codes, [kVK_ANSI_C, kVK_ANSI_C])
+        XCTAssertFalse(panel.isVisible)
+        try tapBall(controller)
+        sink.pid = 201
+        try choose(.paste, in: controller)
+        XCTAssertEqual(sink.events.count, 2)
+        XCTAssertFalse(panel.isVisible)
+        try tapBall(controller)
+        controller.cancel()
+        XCTAssertFalse(panel.isVisible)
+    }
+
+    func testVoiceOnlyOnKeyboardReleasesOnInterruption() throws {
         let sink = RecordingSink()
         let (controller, settings, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
         settings.voiceMode = .hold
         settings.voiceBinding = VoiceBinding(keyCode: CGKeyCode(kVK_RightOption), flags: [])
-        controller.showKeyboard()
-        let pill = try XCTUnwrap(controller.pillPanel.contentView as? PillView)
-        let mic = CGPoint(x: (pill.voiceStart + pill.bounds.width - pill.bounds.height) / 2, y: pill.bounds.midY)
-        let point = controller.pillPanel.convertPoint(toScreen: mic)
-        pill.pressBegan(at: point, time: 0)
-        XCTAssertTrue(pill.speaking)
-        XCTAssertEqual(sink.codes, [kVK_RightOption])
+        try tapBall(controller)
+        XCTAssertTrue(sink.events.isEmpty)
+        try choose(.keyboard, in: controller)
         let panel = try XCTUnwrap(controller.keyboard.panels[.whole])
         let keyboard = try XCTUnwrap(panel.contentView as? KeyboardView)
         let layout = KeyboardLayout(part: .whole, bounds: keyboard.bounds)
         let cell = try XCTUnwrap(layout.cells.first { $0.key == .voice })
         let button = panel.convertPoint(toScreen: cell.rect.center)
         keyboard.pressBegan(at: button, time: 0.1)
-        pill.pressEnded(at: point, time: 0.2)
-        XCTAssertTrue(pill.speaking)
-        XCTAssertEqual(sink.codes, Array(repeating: kVK_RightOption, count: 3))
+        XCTAssertEqual(sink.codes, [kVK_RightOption])
         sink.pid = 101
         controller.cancel()
         keyboard.pressEnded(at: button, time: 0.3)
-        XCTAssertFalse(pill.speaking)
-        XCTAssertEqual(sink.codes, Array(repeating: kVK_RightOption, count: 4))
+        XCTAssertEqual(sink.codes, [kVK_RightOption, kVK_RightOption])
         settings.voiceMode = .shortcut
         settings.voiceBinding = VoiceBinding(keyCode: CGKeyCode(kVK_ANSI_D), flags: .maskSecondaryFn)
         keyboard.pressBegan(at: button, time: 1)
         keyboard.pressEnded(at: button, time: 1.1)
         keyboard.pressEnded(at: button, time: 1.2)
-        XCTAssertEqual(sink.codes.dropFirst(4), [kVK_Function, kVK_ANSI_D, kVK_ANSI_D, kVK_Function])
+        XCTAssertEqual(sink.codes.dropFirst(2), [kVK_Function, kVK_ANSI_D, kVK_ANSI_D, kVK_Function])
     }
 
-    func testWheelDeliversTheEditSequenceOnceAndCancelsOnFocusChange() throws {
+    func testShortcutButtonsDeliverTheEditSequenceOnce() throws {
         let sink = RecordingSink()
-        let (controller, settings, _) = try makeOverlay(sink: sink)
+        let (controller, _, _) = try makeOverlay(sink: sink)
         defer { controller.hide() }
-        let pill = try XCTUnwrap(controller.pillPanel.contentView as? PillView)
-        let origin = controller.pillPanel.convertPoint(toScreen: pill.wheelCenter)
-        let screen = try XCTUnwrap(DisplayArea.screens.nearest(to: origin))
-        let wheel = WheelGeometry(anchor: origin, visibleFrame: screen.visible)
-        func swipe(_ action: PillAction, loseFocus: Bool = false) throws {
-            let slot = try XCTUnwrap(settings.layout.visibleSlots.first { settings.layout[$0] == action })
-            let target = wheel.buttonCenter(slot)
-            pill.pressBegan(at: origin, time: 0)
-            pill.pressMoved(at: target, time: 0.1)
-            if loseFocus { sink.pid = 123 }
-            pill.pressEnded(at: target, time: 0.2)
-            pill.pressEnded(at: target, time: 0.3)
+        for action: PillAction in [.selectAll, .copy, .lineEnd, .paste, .undo] {
+            try tapBall(controller)
+            try choose(action, in: controller)
+            XCTAssertFalse(controller.shortcutPanel.isVisible)
         }
-        for action: PillAction in [.selectAll, .copy, .lineEnd, .paste, .undo] { try swipe(action) }
-        try swipe(.paste, loseFocus: true)
         let sequence = [kVK_ANSI_A, kVK_ANSI_C, kVK_RightArrow, kVK_ANSI_V, kVK_ANSI_Z]
         XCTAssertEqual(sink.codes, sequence.flatMap { [$0, $0] })
         XCTAssertTrue(sink.events.allSatisfy { $0.flags == .maskCommand })
         XCTAssertEqual(sink.events.map(\.type), sequence.flatMap { _ in [CGEventType.keyDown, .keyUp] })
     }
 
-    func testPillToKeyboardToSystemInputWithNoExternalEvents() throws {
+    func testBallToKeyboardToSystemInputWithNoExternalEvents() throws {
         let sink = RecordingSink()
         let (controller, _, provider) = try makeOverlay(sink: sink)
         defer { controller.hide() }
-        let pill = try XCTUnwrap(controller.pillPanel.contentView as? PillView)
         XCTAssertFalse(controller.pillPanel.canBecomeKey)
         XCTAssertFalse(controller.pillPanel.canBecomeMain)
-        let button = CGPoint(x: (pill.handleEnd + pill.voiceStart) / 2, y: pill.bounds.midY)
-        let global = controller.pillPanel.convertPoint(toScreen: button)
-        pill.pressBegan(at: global, time: 0)
-        pill.pressEnded(at: global, time: 0.1)
+        try tapBall(controller)
+        try choose(.keyboard, in: controller)
         let panel = try XCTUnwrap(controller.keyboard.panels[.whole])
         XCTAssertFalse(panel.canBecomeKey)
         XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
@@ -254,7 +403,7 @@ final class KeyboardInputTests: XCTestCase {
         controller.closeKeyboard()
         XCTAssertTrue(controller.keyboard.panels.isEmpty)
         XCTAssertTrue(controller.pillPanel.isVisible)
-        XCTAssertFalse(pill.expanded)
+        XCTAssertFalse(controller.shortcutPanel.isVisible)
         controller.showKeyboard()
         XCTAssertEqual(Set(controller.keyboard.panels.keys), [.left, .right])
         controller.hide()

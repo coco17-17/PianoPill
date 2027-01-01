@@ -21,6 +21,20 @@ struct DisplayArea {
         let fallback = CGPoint(x: visible.maxX - size.width / 2 - 28, y: visible.midY)
         return floatingRect(size: size, center: center ?? fallback)
     }
+
+    func shortcuts(size: CGSize, nextTo ball: CGRect, avoiding panels: [CGRect]) -> CGRect {
+        let dx = ball.width / 2 + size.width / 2 + 10
+        let dy = ball.height / 2 + size.height / 2 + 10
+        let right = ball.midX < visible.midX ? dx : -dx
+        let above = ball.midY < visible.midY ? dy : -dy
+        let centers = [
+            CGPoint(x: ball.midX + right, y: ball.midY), CGPoint(x: ball.midX - right, y: ball.midY),
+            CGPoint(x: ball.midX, y: ball.midY + above), CGPoint(x: ball.midX, y: ball.midY - above)
+        ]
+        let frames = centers.map { floatingRect(size: size, center: $0) }
+        let clear = frames.filter { !$0.intersects(ball) }
+        return clear.first { frame in !panels.contains(where: frame.intersects) } ?? clear.first ?? frames[0]
+    }
 }
 
 extension Array where Element == DisplayArea {

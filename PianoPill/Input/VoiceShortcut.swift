@@ -61,7 +61,8 @@ struct DictationMenu {
                   Self.isEdit(title($0)) && role($0) == kAXMenuBarItemRole
               }), let menu = children(edit).first(where: { role($0) == kAXMenuRole }) else { return .unavailable }
         let choices = children(menu).filter {
-            Self.isDictation(title($0)) && role($0) == kAXMenuItemRole && read($0, kAXEnabledAttribute) as? Bool == true
+            Self.isDictation(title($0)) && role($0) == kAXMenuItemRole &&
+                read($0, kAXEnabledAttribute) as? Bool == true && read($0, kAXHiddenAttribute) as? Bool != true
         }
         guard choices.count == 1, let item = choices.first else { return .unavailable }
         guard !Task.isCancelled, await authorize(), !Task.isCancelled else { return .invalidated }

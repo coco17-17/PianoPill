@@ -74,29 +74,17 @@ enum Ink {
 }
 
 @MainActor
-final class PillView: PressSurface {
-    enum Zone { case handle, keyboard, voice, wheel }
-
-    var onDown: ((Zone, CGPoint, TimeInterval) -> Void)?
+final class BallView: PressSurface {
+    var onDown: ((CGPoint, TimeInterval) -> Void)?
     var onMove: ((CGPoint, TimeInterval) -> Void)?
     var onUp: ((CGPoint, TimeInterval) -> Void)?
     var onCancel: (() -> Void)?
     var onWake: (() -> Void)?
-    var expanded = false { didSet { needsDisplay = true } }
-    var speaking = false { didSet { needsDisplay = true } }
-    var pressed: Zone? { didSet { needsDisplay = true } }
+    var onTap: (() -> Void)?
+    var menuOpen = false { didSet { needsDisplay = true } }
+    var dragging = false { didSet { needsDisplay = true } }
+    var pressed = false { didSet { needsDisplay = true } }
     private var hover: NSTrackingArea?
-
-    var wheelCenter: CGPoint { CGPoint(x: bounds.width - bounds.height / 2, y: bounds.midY) }
-
-    var handleEnd: CGFloat { (bounds.height * 0.51).rounded() }
-    var voiceStart: CGFloat { (bounds.width - bounds.height - bounds.height * 0.79).rounded() }
-
-    func zone(at point: CGPoint) -> Zone {
-        if point.x >= bounds.width - bounds.height { return .wheel }
-        if point.x >= voiceStart { return .voice }
-        return point.x < handleEnd ? .handle : .keyboard
-    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -109,61 +97,70 @@ final class PillView: PressSurface {
 
     override func mouseEntered(with event: NSEvent) { onWake?() }
 
+    override func accessibilityPerformPress() -> Bool {
+        guard let onTap else { return false }
+        onTap()
+        return true
+    }
+
+    func contains(_ local: CGPoint) -> Bool {
+        hypot(local.x - bounds.midX, local.y - bounds.midY) <= bounds.width / 2
+    }
+
     override func pressBegan(at point: CGPoint, time: TimeInterval) {
-        guard let window else { return }
-        let zone = zone(at: convert(window.convertPoint(fromScreen: point), from: nil))
-        pressed = zone
-        onDown?(zone, point, time)
+        guard !pressed, let window, contains(convert(window.convertPoint(fromScreen: point), from: nil)) else { return }
+        pressed = true
+        onDown?(point, time)
     }
 
     override func pressMoved(at point: CGPoint, time: TimeInterval) {
-        if pressed != nil { onMove?(point, time) }
+        if pressed { onMove?(point, time) }
     }
 
     override func pressEnded(at point: CGPoint, time: TimeInterval) {
-        guard pressed != nil else { return }
-        pressed = nil
+        guard pressed else { return }
+        pressed = false
         onUp?(point, time)
     }
 
     override func pressCancelled() {
-        pressed = nil
+        guard pressed else { return }
+        pressed = false
         onCancel?()
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let h = bounds.height
-        Ink.surface(bounds, radius: h / 2)
-        (pressed == .handle ? Ink.mint : Ink.soft).setFill()
-        for x in [-3.0, 3.0] {
-            for y in [-6.5, 0, 6.5] {
-                Ink.dot(CGPoint(x: handleEnd * 0.60 + x, y: bounds.midY + y), radius: 1.65).fill()
-            }
-        }
-        let key = CGRect(x: handleEnd + 2, y: 6, width: voiceStart - handleEnd - 2, height: h - 12)
-        (pressed == .keyboard ? NSColor.white : Ink.mint).setFill()
-        NSBezierPath(roundedRect: key, xRadius: 14, yRadius: 14).fill()
-        Ink.icon(expanded ? "keyboard.chevron.compact.down" : "keyboard",
-                 at: CGPoint(x: key.midX, y: key.midY + 7), size: 17, color: Ink.graphite)
-        let title = expanded ? L10n.text("收起", "Hide") : PillAction.keyboard.title
-        Ink.label(title, at: CGPoint(x: key.midX, y: key.midY - 11),
-                  size: 11, color: Ink.graphite, weight: .semibold, maxWidth: key.width - 5)
+        let center = bounds.center
+        let r = min(bounds.width, bounds.height) / 2 - 1
+        let frame = Ink.dot(center, radius: r)
+        let sea = NSColor(srgbRed: 0.06, green: 0.65, blue: 0.65, alpha: 1)
+        let night = NSColor(srgbRed: 0.04, green: 0.075, blue: 0.12, alpha: 1)
+        let sky = NSColor(srgbRed: 0.50, green: 0.73, blue: 1, alpha: 1)
+        let pearl = NSColor(srgbRed: 0.87, green: 1, blue: 0.98, alpha: 1)
+        NSGradient(colors: [pearl, sea, night, sky])?.draw(in: frame, angle: -57)
+        (dragging ? Ink.mint : NSColor.white.withAlphaComponent(0.56)).setStroke()
+        frame.lineWidth = dragging ? 2 : 0.7
+        frame.stroke()
 
-        let mic = CGPoint(x: (voiceStart + bounds.width - h) / 2, y: bounds.midY)
-        let micColor: NSColor = speaking ? .systemOrange : (pressed == .voice ? Ink.mint : .white)
-        Ink.icon(speaking ? "waveform" : "mic.fill", at: CGPoint(x: mic.x, y: mic.y + 7),
-                 size: 17, color: micColor)
-        Ink.label(L10n.text("语音", "Voice"), at: CGPoint(x: mic.x, y: mic.y - 11),
-                  size: 11, color: micColor)
-        NSColor.white.withAlphaComponent(0.10).setFill()
-        Ink.dot(wheelCenter, radius: h / 2 - 6).fill()
-        (pressed == .wheel ? NSColor.white : Ink.mint).setFill()
-        Ink.dot(wheelCenter, radius: h * 0.062).fill()
-        for index in 0..<8 {
-            let angle = CGFloat(index) * .pi / 4
-            let point = CGPoint(x: wheelCenter.x + h * 0.215 * sin(angle),
-                                y: wheelCenter.y + h * 0.215 * cos(angle))
-            Ink.dot(point, radius: h * (index == 2 ? 0.055 : 0.038)).fill()
+        let shell = Ink.dot(center, radius: r * 0.92)
+        NSGradient(colors: [night, Ink.graphite, sea.withAlphaComponent(0.52)])?
+            .draw(in: shell, relativeCenterPosition: CGPoint(x: -0.18, y: 0.34))
+        let inner = Ink.dot(center, radius: r * 0.82)
+        NSGradient(colors: [night, Ink.graphite, night])?.draw(in: inner, angle: -55)
+        NSColor.white.withAlphaComponent(0.20).setStroke()
+        inner.lineWidth = 0.7
+        inner.stroke()
+
+        let radius = r * (dragging ? 0.70 : pressed ? 0.48 : 0.61)
+        let sphere = Ink.dot(center, radius: radius)
+        NSGradient(colors: [.white, pearl, Ink.mint, sea, sky])?
+            .draw(in: sphere, relativeCenterPosition: CGPoint(x: -0.30, y: 0.40))
+        pearl.withAlphaComponent(0.80).setStroke()
+        sphere.lineWidth = 0.8
+        sphere.stroke()
+        if dragging || menuOpen {
+            Ink.icon(dragging ? "arrow.up.and.down.and.arrow.left.and.right" : "xmark",
+                     at: center, size: r * 0.54, color: night)
         }
     }
 }

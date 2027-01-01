@@ -6,9 +6,9 @@ enum PillSize: String, CaseIterable {
 
     var size: CGSize {
         switch self {
-        case .small: CGSize(width: 176, height: 54)
-        case .medium: CGSize(width: 194, height: 62)
-        case .large: CGSize(width: 216, height: 68)
+        case .small: CGSize(width: 44, height: 44)
+        case .medium: CGSize(width: 54, height: 54)
+        case .large: CGSize(width: 66, height: 66)
         }
     }
 
@@ -24,7 +24,6 @@ enum PillSize: String, CaseIterable {
 @MainActor
 final class Preferences: ObservableObject {
     private let defaults: UserDefaults
-    let layout: WheelLayout
     @Published var size: PillSize {
         didSet {
             defaults.set(size.rawValue, forKey: "pillSize")
@@ -66,7 +65,5 @@ final class Preferences: ObservableObject {
         split = defaults.bool(forKey: "splitKeyboard")
         voiceMode = defaults.string(forKey: "voiceMode").flatMap(VoiceMode.init) ?? .dictation
         voiceBinding = VoiceBinding.restore(from: defaults)
-        layout = WheelLayout(saved: defaults.dictionary(forKey: "wheelActions") as? [String: String])
-        defaults.set(layout.saved, forKey: "wheelActions")
     }
 }
