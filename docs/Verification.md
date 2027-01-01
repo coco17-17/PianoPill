@@ -43,7 +43,8 @@ On the preceding installed build `457c31a`, the tester confirmed the keyboard ap
 | 桌面 / Desktop | 原版 PianoPill 主程序的 SHA-256 保持不变. 按键、辅助功能和登录项检查均通过. / The installed PianoPill executable retained its checksum and passed event, accessibility and login item checks. |
 | 隐藏设置 / Fading | 系统选项原为闲置 15 秒后淡化 100%. 在系统设置中关闭后重新打开页面核对, 闲置超过 26 秒时仍检测到 538 x 294 的系统键盘窗口. / Disabled the 100% fade after 15 seconds and reopened Settings to verify. The 538 x 294 keyboard window remained in the on-screen list after 26 seconds of inactivity. |
 | 熄屏、唤醒和解锁 / Display and unlock | 熄屏后系统键盘进程退出, 唤醒到锁屏后重新打开. 返回桌面后系统键盘关闭, PianoPill 分体键盘仍在. / The system keyboard exited on display sleep and reopened on wake while locked. Back on the desktop the system keyboard was off and the split PianoPill keyboard was visible. |
-| 首次登录 / First login | 登录窗口已启用无障碍键盘. 本次没有注销或重启. 窗口信息不能证明密码输入成功. / Accessibility Keyboard was enabled for the login window. No sign-out or reboot was performed. Window metadata alone cannot verify password entry. |
+| 触屏输入 / Touch input | 用户确认在平板锁屏界面看到系统键盘, 点按输入密码并成功解锁. / The user confirmed that the system keyboard appeared on the locked tablet and that tapping it to enter the password unlocked the session. |
+| 首次登录 / First login | 登录窗口已启用无障碍键盘. 按用户要求保留当前桌面, 没有注销或重启, 未复测首次登录. / Accessibility Keyboard was enabled for the login window. The existing desktop session was preserved. First login after restart was not retested. |
 
 ## 实机复核 / Device checklist
 
