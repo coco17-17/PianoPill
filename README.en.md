@@ -9,15 +9,15 @@
 </p>
 
 <p align="center">
-  <strong>0.1.1</strong> · macOS 14+ · arm64 · Swift · <a href="LICENSE">MIT</a>
+  <strong>0.1.2</strong> · macOS 14+ · arm64 · Swift · <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg">Download DMG</a></strong> ·
-  <a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg.sha256">SHA-256</a> ·
-  <strong><a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-GUI-arm64.zip">Lock screen helper GUI ZIP</a></strong> ·
-  <a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-GUI-arm64.zip.sha256">SHA-256</a> ·
-  <a href="https://github.com/coco17-17/PianoPill/releases/tag/v0.1.1">Release notes</a>
+  <strong><a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.2/PianoPill-0.1.2-arm64.dmg">Download DMG</a></strong> ·
+  <a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.2/PianoPill-0.1.2-arm64.dmg.sha256">SHA-256</a> ·
+  <strong><a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.2/PianoPillLockKeyboard-0.1.2-GUI-arm64.zip">Lock screen helper GUI ZIP</a></strong> ·
+  <a href="https://github.com/coco17-17/PianoPill/releases/download/v0.1.2/PianoPillLockKeyboard-0.1.2-GUI-arm64.zip.sha256">SHA-256</a> ·
+  <a href="https://github.com/coco17-17/PianoPill/releases/tag/v0.1.2">Release notes</a>
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@ PianoPill is a native macOS keyboard designed for touch. Focus a text field to b
 
 <img align="right" src="docs/images/installer.png" width="84" alt="PianoPill disk image">
 
-1. Download the [PianoPill v0.1.1 DMG](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg). Its [SHA-256 checksum](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPill-0.1.1-arm64.dmg.sha256) is available for [verification](docs/ReleaseNotes.md#sha-256). The app and image are ad hoc signed and have no Apple notarization.
+1. Download the [PianoPill v0.1.2 DMG](https://github.com/coco17-17/PianoPill/releases/download/v0.1.2/PianoPill-0.1.2-arm64.dmg). Its [SHA-256 checksum](https://github.com/coco17-17/PianoPill/releases/download/v0.1.2/PianoPill-0.1.2-arm64.dmg.sha256) is available for [verification](docs/ReleaseNotes.md#sha-256). The app and image are ad hoc signed and have no Apple notarization.
 2. Open the DMG, drag `PianoPill.app` to `Applications`, eject the image and launch the installed copy. Look halfway down the right edge of the screen.
 3. Click in a blank TextEdit document, tap the handle and choose **Open Keyboard**. If prompted, [set up access](#access-and-login) and return to the document.
 4. The keyboard initially prefers Pinyin - Simplified. Type `nihao` and choose 你好 from the input method's candidates. Tap **中** beside **Voice** to switch to English and type `piano`. Tap **EN** to return to Chinese.
@@ -86,7 +86,7 @@ Under **General**, change the handle size, set the interface language or disable
 
 On first launch from the system or user Applications folder, PianoPill tries to register **Open at login**. Turn it off or check for pending approval in **General**. macOS handles passwords before login. Click **Open Lock Screen Settings** and enable [Accessibility Keyboard](https://support.apple.com/guide/mac-help/mchlaa57f797/mac) under **Accessibility Options**.
 
-For the macOS keyboard on a locked session, download the [graphical installer](https://github.com/coco17-17/PianoPill/releases/download/v0.1.1/PianoPillLockKeyboard-0.1.1-GUI-arm64.zip). Extract the ZIP in Finder, double-click **PianoPill Lock Keyboard.app** and click **Install**. To remove the helper, reopen the same app and click **Uninstall**. Both actions work without Terminal and leave the desktop app and its permissions in place.
+For the macOS keyboard on a locked session, download the [graphical installer](https://github.com/coco17-17/PianoPill/releases/download/v0.1.2/PianoPillLockKeyboard-0.1.2-GUI-arm64.zip). Extract the ZIP in Finder, double-click **PianoPill Lock Keyboard.app** and click **Install**. To remove the helper, reopen the same app and click **Uninstall**. Both actions work without Terminal and leave the desktop app and its permissions in place.
 
 Turn off **Fade panel after inactivity** in Accessibility Keyboard options to keep the keyboard visible while waiting. See the [helper guide](LockScreen/README.md).
 
