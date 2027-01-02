@@ -38,7 +38,7 @@ final class ActionDispatcher {
     }()
     private var active: Session?
     private var hasRepeated = false
-    private var releases: [CGEvent] = []
+    private var releases: [(event: CGEvent, refreshModifiers: Bool)] = []
     private var pendingDictation: Session?
     private var voiceTask: Task<Void, Never>?
     private(set) var dictationState: DictationState = .idle {
@@ -220,7 +220,8 @@ final class ActionDispatcher {
                 return fail(Self.creationHint)
             }
             let modifier = down.flags.subtracting(up.flags)
-            up.flags = synthetic
+            // 普通键抬起时恢复按下前的状态. HID 此时可能已经回显本次合成的修饰键.
+            up.flags = pressModifiers ? synthetic : physical
             if down.type == .flagsChanged {
                 // 保留系统生成的左右修饰键标记, 不为实体按键创建释放事件.
                 synthetic.formUnion(modifier)
@@ -228,7 +229,7 @@ final class ActionDispatcher {
             down.flags = synthetic.union(physical)
             guard sink.frontmost == target else { return fail(Self.targetHint) }
             guard sink.canPost else { return fail(.access(.keyboard)) }
-            releases.append(up)
+            releases.append((up, refreshModifiers: pressModifiers))
             sink.post(down)
         }
         return active == session
@@ -237,8 +238,8 @@ final class ActionDispatcher {
     private func releaseKeys() {
         let owned = releases.reversed()
         releases.removeAll()
-        for event in owned {
-            event.flags.formUnion(physicalFlags)
+        for (event, refreshModifiers) in owned {
+            if refreshModifiers { event.flags.formUnion(physicalFlags) }
             event.timestamp = DispatchTime.now().uptimeNanoseconds
             sink.post(event)
         }

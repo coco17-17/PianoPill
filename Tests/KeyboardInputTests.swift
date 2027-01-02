@@ -23,7 +23,7 @@ final class KeyboardInputTests: XCTestCase {
         tap(.command)
         tap(.key(CGKeyCode(kVK_ANSI_Z)))
         tap(.key(CGKeyCode(kVK_ANSI_N)))
-        XCTAssertEqual(sink.events.map(\.flags), [[.maskShift, .maskCommand], [.maskShift, .maskCommand], [], []])
+        XCTAssertEqual(sink.events.map(\.flags), [[.maskShift, .maskCommand], [], [], []])
         tap(.shift)
         input.begin(.key(CGKeyCode(kVK_ANSI_A)), at: .zero, time: 0)
         sink.pid = 222
@@ -72,7 +72,7 @@ final class KeyboardInputTests: XCTestCase {
         input.begin(.backspace, at: .zero, time: 17)
         XCTAssertFalse(input.repeatDelete(at: 18))
         input.end(inside: true)
-        XCTAssertEqual(sink.events.suffix(2).map(\.flags), [.maskCommand, .maskCommand])
+        XCTAssertEqual(sink.events.suffix(2).map(\.flags), [.maskCommand, []])
         XCTAssertEqual(sink.events.count, 6)
     }
 
@@ -526,7 +526,7 @@ final class KeyboardInputTests: XCTestCase {
         }
         let sequence = [kVK_ANSI_A, kVK_ANSI_C, kVK_RightArrow, kVK_ANSI_V, kVK_ANSI_Z]
         XCTAssertEqual(sink.codes, sequence.flatMap { [$0, $0] })
-        XCTAssertTrue(sink.events.allSatisfy { $0.flags == .maskCommand })
+        XCTAssertEqual(sink.events.map(\.flags), sequence.flatMap { _ in [CGEventFlags.maskCommand, []] })
         XCTAssertEqual(sink.events.map(\.type), sequence.flatMap { _ in [CGEventType.keyDown, .keyUp] })
     }
 

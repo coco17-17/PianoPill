@@ -88,7 +88,7 @@ final class DispatcherTests: XCTestCase {
             XCTAssertEqual(sink.events.suffix(2).map(\.type), [.keyDown, .keyUp])
             for event in sink.events.suffix(2) {
                 XCTAssertEqual(event.getIntegerValueField(.keyboardEventKeycode), Int64(code))
-                XCTAssertEqual(event.flags, flags)
+                XCTAssertEqual(event.flags, event.type == .keyDown ? flags : [])
             }
         }
         dispatcher.perform(.keyboard, in: dispatcher.begin())
@@ -175,7 +175,7 @@ final class DispatcherTests: XCTestCase {
         XCTAssertFalse(dispatcher.sendKey(keyCode: CGKeyCode(kVK_Space), in: session))
         dispatcher.end(session)
         XCTAssertEqual(sink.codes, arrows.flatMap { [$0, $0] })
-        XCTAssertTrue(sink.events.allSatisfy { $0.flags == .maskShift })
+        XCTAssertEqual(sink.events.map(\.flags), arrows.flatMap { _ in [CGEventFlags.maskShift, []] })
     }
 
     func testModifiedDeleteAndOrdinaryLettersNeverRepeat() {
@@ -209,6 +209,38 @@ final class DispatcherTests: XCTestCase {
         let dispatcher = sink.makeDispatcher()
         dispatcher.sendKey(keyCode: CGKeyCode(kVK_Delete), in: dispatcher.begin())
         XCTAssertTrue(sink.events.isEmpty)
+        XCTAssertEqual(sink.failures.count, 1)
+    }
+
+    func testShiftedColonDoesNotBlockFollowingSlashesWhenHIDReflectsPostedFlags() {
+        let sink = RecordingSink()
+        let dispatcher = sink.makeDispatcher()
+        sink.onPost = { [weak sink] event in
+            sink?.hardwareFlags = event.flags
+            sink?.hardwareKeys = event.flags.contains(.maskShift) ? [CGKeyCode(kVK_Shift)] : []
+        }
+        XCTAssertTrue(dispatcher.sendKey(keyCode: CGKeyCode(kVK_ANSI_Semicolon),
+                                         flags: .maskShift, in: dispatcher.begin()))
+        XCTAssertEqual(sink.events.map(\.flags), [.maskShift, []])
+        for _ in 0..<2 {
+            XCTAssertTrue(dispatcher.sendKey(keyCode: CGKeyCode(kVK_ANSI_Slash), in: dispatcher.begin()))
+        }
+        XCTAssertTrue(sink.failures.isEmpty)
+        XCTAssertTrue(sink.hardwareKeys.isEmpty)
+    }
+
+    func testPhysicalShiftStaysHeldAndStillBlocksConflictingInput() {
+        let sink = RecordingSink()
+        let dispatcher = sink.makeDispatcher()
+        sink.hardwareFlags = [.maskShift, .maskAlphaShift]
+        sink.hardwareKeys = [CGKeyCode(kVK_RightShift)]
+        XCTAssertTrue(dispatcher.sendKey(keyCode: CGKeyCode(kVK_ANSI_A),
+                                         flags: [.maskShift, .maskCommand], in: dispatcher.begin()))
+        let released = sink.events.last?.flags ?? []
+        XCTAssertTrue(released.contains([.maskShift, .maskAlphaShift]))
+        XCTAssertFalse(released.contains(.maskCommand))
+        XCTAssertFalse(dispatcher.sendKey(keyCode: CGKeyCode(kVK_ANSI_B), in: dispatcher.begin()))
+        XCTAssertEqual(sink.events.count, 2)
         XCTAssertEqual(sink.failures.count, 1)
     }
 }

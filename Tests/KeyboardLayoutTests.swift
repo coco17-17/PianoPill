@@ -150,7 +150,7 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertTrue(sink.events.isEmpty)
         tap(.key(CGKeyCode(kVK_ANSI_A)))
         tap(.space)
-        XCTAssertEqual(sink.events.map(\.flags), [all, all, [], []])
+        XCTAssertEqual(sink.events.map(\.flags), [all, [], [], []])
 
         tap(.control)
         tap(.option)
@@ -158,7 +158,7 @@ final class KeyboardLayoutTests: XCTestCase {
         input.begin(.backspace, at: .zero, time: 1)
         XCTAssertFalse(input.repeatDelete(at: 2))
         input.end(inside: true)
-        XCTAssertEqual(sink.events.suffix(2).map(\.flags), [.maskAlternate, .maskAlternate])
+        XCTAssertEqual(sink.events.suffix(2).map(\.flags), [.maskAlternate, []])
         XCTAssertTrue(input.modifiers.isEmpty)
 
         tap(.option)
