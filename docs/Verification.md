@@ -1,5 +1,36 @@
 # 验证记录 / Verification
 
+## PianoPill 0.1.2 (3)
+
+arm64 · [`4662e7a`](https://github.com/coco17-17/PianoPill/commit/4662e7aeb15443a0cd6668f8d505ce66b7c3565f) · [GitHub Actions](https://github.com/coco17-17/PianoPill/actions/runs/53267704238) · [Release](https://github.com/coco17-17/PianoPill/releases/tag/v0.1.2)
+
+| 项目 / Check | 结果 / Result |
+| --- | --- |
+| XCTest | 本地 100 项通过, 0 项失败. 新增用例覆盖输入冒号后继续输入斜杠, 以及保留按住的实体右 Shift. / All 100 local tests passed. New cases cover a slash after a shifted colon and a physical right Shift held across a shortcut. |
+| 发布包 / Release assets | 重新下载 DMG 和图形版 ZIP, 两份 SHA-256 匹配. 挂载镜像并解压 ZIP 后核对了应用、安装器和助手签名. 桌面应用和安装器均为 arm64 0.1.2 (3), 图标与仓库资源一致. / Both downloads matched their checksums. Signatures passed for the app, installer and helper. The app and installer were arm64 0.1.2 (3). The icons matched the repository assets. |
+
+在 Pad 上用 USB 指针点击分体虚拟键盘, 输入到独立的空白测试框. 旧版 0.1.0 输入 `aA` 后, Shift 仍显示按下. 同一设备安装本地构建的 0.1.2 后, 两轮分别得到 `aAa://bBb` 和 `https://aAab://`. 每次输入大写字母和冒号后, 在下一次点击前读取的 Shift 状态均为松开.
+
+On the Pad, a USB pointer clicked the split on-screen keyboard in an isolated text field. Version 0.1.0 left Shift down after `aA`. A local 0.1.2 build on the same device produced `aAa://bBb` and `https://aAab://` in two runs. After every capital letter and colon, Shift was up before the next click.
+
+## SHA-256
+
+在同一目录保存安装包和对应的 `.sha256` 文件. 在该目录中运行对应命令, 结果应为 `OK`. / Save the package and matching checksum side by side. Run the corresponding command in that folder and look for `OK`.
+
+**DMG**
+
+```sh
+shasum -a 256 --check --strict PianoPill-0.1.2-arm64.dmg.sha256
+```
+
+**GUI ZIP**
+
+```sh
+shasum -a 256 --check --strict PianoPillLockKeyboard-0.1.2-GUI-arm64.zip.sha256
+```
+
+## 历史记录 / Earlier builds
+
 PianoPill 0.1.0 (1) · arm64 · [`ede0b44`](https://github.com/coco17-17/PianoPill/commit/ede0b44b3a29ce94bc511677b4d2ed1761f06a8b) · 2027-01-01
 
 ## 本地验证 / Local checks
@@ -63,6 +94,7 @@ On the development Mac, the GUI installed the bundled executable and registered 
 | 轻点侧边条, 再长按拖到另一边 / Tap the handle, then hold and drag to the other side | 轻点开关菜单, 拖动只改变位置. / A tap toggles the menu. A drag changes position without triggering a shortcut. |
 | 选择深色, 切换分体布局, 重新启动 / Switch to dark mode and split layout, then relaunch | 主题、贴边位置和布局保留. / Theme, docked position and layout persist. |
 | 依次点入文稿、访达搜索、系统设置搜索、聚焦和密码框 / Focus a document, Finder search, System Settings search, Spotlight and a password field | 自动弹出的键盘跟随支持的编辑框, 跳过密码框. / Auto-show follows supported editable controls and skips secure fields. |
+| 英文布局依次点 `a`, `Shift`, `a`, `a`, `Shift`, `;`, `/`, `/`, `b` / Tap these keys on the English layout | 得到 `aAa://b`, 后续按键不再提示松开实体键. / The field reads `aAa://b` without a physical-key warning. |
 | 切到英文输入 `piano`, 用侧边菜单依次全选、复制、行尾、粘贴、撤销 / Type `piano` in English, then Select All, Copy, Line End, Paste and Undo | 粘贴得到 `pianopiano`, 撤销恢复 `piano`. / Paste produces `pianopiano` and Undo restores `piano`. |
 | 点 **EN**, 输入 `nihao`, 选择"你好" / Tap **EN**, type `nihao` and choose 你好 | 系统候选可选, 文稿收到中文. / The active input method inserts the chosen Chinese text. |
 | 启用历史, 复制示例文字, 点选条目, 最后停用 / Enable history, copy sample text, tap an item and stop history | 点选只复制, 停用清空列表, 系统剪贴板保留. / Tapping copies without pasting. Stopping clears the list and preserves the clipboard. |

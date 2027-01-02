@@ -34,7 +34,7 @@ PianoPill 是为触屏操作设计的 macOS 原生屏幕键盘. 在文本框中�
 
 <img align="right" src="docs/images/installer.png" width="84" alt="PianoPill 安装镜像">
 
-1. 下载 [PianoPill v0.1.2 安装包](https://github.com/coco17-17/PianoPill/releases/download/v0.1.2/PianoPill-0.1.2-arm64.dmg). [SHA-256 校验文件](https://github.com/coco17-17/PianoPill/releases/download/v0.1.2/PianoPill-0.1.2-arm64.dmg.sha256)可用于[核对下载内容](docs/ReleaseNotes.md#sha-256). 应用和镜像使用 ad hoc 签名, 未经 Apple 公证.
+1. 下载 [PianoPill v0.1.2 安装包](https://github.com/coco17-17/PianoPill/releases/download/v0.1.2/PianoPill-0.1.2-arm64.dmg). 使用 [SHA-256 校验文件](https://github.com/coco17-17/PianoPill/releases/download/v0.1.2/PianoPill-0.1.2-arm64.dmg.sha256) [核对下载内容](docs/Verification.md#sha-256). 应用和镜像使用 ad hoc 签名, 未经 Apple 公证.
 2. 打开 DMG, 把 `PianoPill.app` 拖入 `Applications`. 弹出镜像, 从应用程序目录启动. 首次启动时在屏幕右侧中间找到侧边条.
 3. 在"文本编辑"中点入空白文稿, 轻点侧边条, 选择 **打开键盘**. 如需授权, 按[权限设置](#权限与登录)操作, 再回到文稿.
 4. 首次打开键盘时默认优先选择简体拼音. 输入 `nihao`, 在输入法候选中选择"你好". 点 **语音** 旁的 **中** 切换到英文, 输入 `piano`. 点 **EN** 切回中文.
@@ -63,7 +63,7 @@ PianoPill 是为触屏操作设计的 macOS 原生屏幕键盘. 在文本框中�
 ![深色分体键盘, 左半边切换语言或启动语音, 右半边合并或收起键盘](docs/images/split-zh.png)
 
 - 点顶栏的 **分体** 或 **合并** 切换布局. 拖动顶栏空白处移动键盘, 分体时两边一起移动. 按住空格左右滑动可移动光标, 长按退格可连续删除.
-- 点 Shift、Control、Option 或 Command 后再点目标键. 可以组合多个修饰键, 也可以再点一次取消.
+- 点 Shift、Control、Option 或 Command 后再点目标键. 可以组合多个修饰键, 也可以再点一次取消. 例如在英文键盘依次点 `Shift`, `a`, `a`, 会输入 `Aa`.
 - 在 **设置与权限 > 输入法** 指定中英文输入源. 如果缺少简体拼音或 ABC, 在 **系统设置 > 键盘 > 文字输入 > 编辑** 中添加. 界面语言和输入法分开设置.
 
 <img src="docs/images/voice-zh.gif" width="443" alt="语音键从待机进入琥珀色等待状态, 确认听写后显示蓝色声波和停止按钮">
@@ -80,7 +80,9 @@ PianoPill 是为触屏操作设计的 macOS 原生屏幕键盘. 在文本框中�
 
 1. 在授权向导中点 **打开系统设置**, 按提示进入 **隐私与安全性** 下的对应项目. 没有选中目标 App 时也可以先添加 PianoPill.
 2. 点 **定位当前应用** 核对运行路径. 如果列表中没有该副本, 用 `+` 添加并打开开关. 要检查某个 App 的权限, 先点入该 App 的文本框再打开向导. 支持按 App 授权时, 为自动弹出和听写选择目标 App.
-3. 返回后会自动检查, 也可以点 **重新检查**. 更新后若授权失效, 先核对副本并重启 PianoPill. 回到文本框重新输入, 之前受阻的按键不会补发.
+3. 返回后会自动检查, 也可以点 **重新检查**. 回到文本框重新输入, 之前受阻的按键不会补发.
+
+**更新后开关已打开, 仍无法输入**. 先重启 PianoPill. 如果授权向导仍提示缺少权限, 点 **定位当前应用**. 在向导指定的系统权限列表中, 选中旧的 PianoPill 条目, 点 `-` 移除, 再用 `+` 添加刚才定位到的 `PianoPill.app`, 打开开关并重新检查.
 
 在 **常规** 中可调节侧边条尺寸, 选择界面语言, 或关闭自动弹出. 访达搜索、系统设置搜索和聚焦也可以自动弹出键盘. 应用只检查控件类型、保护标记和可编辑状态, 不读取文本. 识别到密码框或只读控件时不触发. 离开文本框会收起自动打开的键盘, 手动打开的键盘需自行收起.
 
